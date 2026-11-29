@@ -1,0 +1,61 @@
+{
+ "card_id": "MC-119",
+ "card_file": "docs/measurement_cards/MC-119-diagnostic-agent-muse.md",
+ "registered_at": "2026-11-30 (+07)",
+ "frozen": {
+  "legal": {
+   "agent_muse_protocol_sha256": "8323fdae6b7a45e81b17fb692076bf31c4bf8d08ca43e8bb5aea5397754763af",
+   "corpus_v1_folder_sha256": "5f3240a216be2eb48c88fb7873d03076071ff7462a37bb627317b0ca70b4f3f3",
+   "corpus_v2_folder_sha256": "2b40c1c75650a9af9203922f0f6d7a7c9ff4a27203910f5c95133b9bd2897987",
+   "dsh_profile_sha256": "ac8176aa129338344d3bb4ff57ac4e11e4dac9847c1f467cf02b040095ef3aee",
+   "manifest_sha256": "6549936cf24054db5f2252f9f6e0619f3e3ad6196ed42473778954d9da0a0a73",
+   "mc116_manifest_file_sha256": "841929df5470aa6e88bf270f744614df6c43b1567b243548a0a93d4565464e7a",
+   "mc116_manifest_sha256": "c81a6fc919ef12dbf5e4c5cfe1e4526a7f31bb5a2c0e3e48452fd7ec7cd94f0f",
+   "mc116_protocol_sha256": "8eaf86f5ac35bf342be139678b76769b31e42b866b837a735dba8be73e895dfb",
+   "mc117_manifest_file_sha256": "b4fef5462c506fdea6e93a307935304e05bb783e1e93cc3eb7ef13b9d31e3057",
+   "mc117_manifest_sha256": "8952e67265af75c88231cd9d502cf7baa81d1f48c5666273ce7f9955fb56dc84",
+   "mc117_protocol_sha256": "cc03b7eecfd71662bde1369c35dbd76f05ec4e1285f212a96b2d78fa54e23e25",
+   "omp_config_sha256": "7f1eb6efb6dd3a8a27ca24c4924ecf1ab2e77c621c0515304e3a05b62064040a",
+   "omps_prompt_sha256": "d59d77bb87c4260a3613d19ab58a4a25c65874da0979b99b22649b8f1625c46b"
+  },
+  "reading": {
+   "agent_muse_protocol_sha256": "8323fdae6b7a45e81b17fb692076bf31c4bf8d08ca43e8bb5aea5397754763af",
+   "corpus_folder_sha256": "cc9b461c0401413d464ce23fd3d0c3bb597e11eb879ecb6eaa9914a2730bbeb4",
+   "dsh_profile_sha256": "ac8176aa129338344d3bb4ff57ac4e11e4dac9847c1f467cf02b040095ef3aee",
+   "manifest_sha256": "7b6e35c91c76e7561e76db7a21f5ea837639d9486ed4d8a7b763d55a7629ad36",
+   "mc118_manifest_file_sha256": "abaf2f9778fcd69599b78193cd59ae5b4da494174441c995367b6a411a048bd9",
+   "mc118_manifest_sha256": "32c70e10801747b0bfc1a66e6cb173b29964f77297936bd1b9ae9fb1a39165d9",
+   "mc118_protocol_sha256": "984abc0642041f5e2b22f00efaed34bd767f90141cb3e3eec02d64b023978d29",
+   "omp_config_sha256": "7f1eb6efb6dd3a8a27ca24c4924ecf1ab2e77c621c0515304e3a05b62064040a",
+   "omps_prompt_sha256": "d59d77bb87c4260a3613d19ab58a4a25c65874da0979b99b22649b8f1625c46b"
+  }
+ },
+ "manifest_file_sha256": {
+  "legal": "6ef480156223259f5dc67cfec8d6b4b3f9def4ef52f28bfea589e94522d6ffa9",
+  "reading": "2aa2fe80b009addcb444b350d2e265fd33970b0307985169be2fdd96ce26128d"
+ },
+ "protocol_sha256": "8323fdae6b7a45e81b17fb692076bf31c4bf8d08ca43e8bb5aea5397754763af",
+ "smoke_reports_sha256": {
+  "20261129T165040Z": "595f757f4e27213cc2902825295061070032eac1181d4d9fb426132c2dbe5e13"
+ },
+ "code": {
+  "code_benchmark/diagnostic_agent_muse.py": "e73dd0910680854974df3b8349bbbc28b52a6fb568b30afa1297a8e0c320c29d",
+  "code_benchmark/run_agent_muse.py": "b45c9c8dac1a9ff0f620c22de2dcddcda4e37ef3418011d91a4f5bf96436ee88",
+  "code_benchmark/analyze_agent_muse.py": "68460e8dbfa55d8d50e5efb2935c816a97fdb3e8338e0bfb9095dc357db58906"
+ },
+ "analysis": {
+  "plan_id": "diagnostic-agent-muse",
+  "report_keys": [
+   "plan_id",
+   "card_id",
+   "part",
+   "manifest_sha256",
+   "scores_sha256",
+   "reference_sha256",
+   "held_out_items",
+   "families",
+   "beside_not_tested"
+  ]
+ },
+ "amendments": []
+}
