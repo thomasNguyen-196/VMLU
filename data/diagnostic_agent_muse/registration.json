@@ -57,5 +57,16 @@
    "beside_not_tested"
   ]
  },
- "amendments": []
+ "amendments": [
+  {
+   "id": "A1",
+   "rule": "reading_before_legal_final",
+   "date": "2026-11-30 00:25 (+07)",
+   "authorized": "owner, 2026-11-30: 'nếu ổn thì bắt đầu chạy luôn' (start the reading part now)",
+   "change": "The reading part launches while legal launch 1 is still running, so both parts run at once: two systemd units, each with its own relay, at most 4 attempts in flight and at most one per item. The registered order 'legal first, never both at once' no longer holds. A refusal in either part still pauses both: each relay checks the shared all_res/diagnostic_agent_muse/PAUSED.json before every request.",
+   "basis": "Legal launch 1 at 173 attempts (00:05-00:24 +07): 0 refusals, 0 technical errors, 172 complete plus one request_cap (terminal, scored 0, MC-112's rule); about 35,000 reported tokens per attempt, projecting about 180 million for the legal part, under its 700,000,000 guard. Running both parts at once roughly halves the wall time; OpenCode Go's limits are shared, and a 429 halts a launch without scoring.",
+   "unchanged": "items, tasks, arms, routes, effort, caps, budgets, the refusal guard, the per-item lock and the analysis",
+   "not_edited": "the detail card and measurement_card.md: their SHA-256 values are in the running legal condition; this amendment goes into the run record after the runs"
+  }
+ ]
 }

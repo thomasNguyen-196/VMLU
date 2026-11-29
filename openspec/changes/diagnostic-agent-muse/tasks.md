@@ -47,6 +47,8 @@ Model and endpoint for every request task below: `muse-spark-1.3-contributor` th
 
 - [ ] 4.1 Legal part as a `systemd-run --user` unit; `--resume` after technical stops; a refusal pauses for the owner.
 - [ ] 4.2 Reading part, after the legal part is final.
+
+  (2026-11-30 00:25: amendment A1 (owner: 'nếu ổn thì bắt đầu chạy luôn'): the reading part starts while legal launch 1 runs; both at once.)
 - [ ] 4.3 Run record (launches, pauses, amendments, tokens, cost) appended to the detail card.
 
 ## 5. Analysis and write-up
