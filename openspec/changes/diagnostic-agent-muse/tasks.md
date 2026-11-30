@@ -41,21 +41,25 @@ Model and endpoint for every request task below: `muse-spark-1.3-contributor` th
 - [x] 3.1 Freeze both manifests; write `registration.json`, the detail card and the root block MC-119; full preflight passes every gate for both parts.
 
   (2026-11-30: legal `6549936c…`, reading `7b6e35c9…`; protocol `8323fdae…`; legal preflight 10/10 gates PASS; reading 9/10, `part_order` waits for the legal run, by design.)
-- [ ] 3.2 Commit `pre-register MC-119` with the owner's go, before the first benchmark-item request.
+- [x] 3.2 Commit `pre-register MC-119` with the owner's go, before the first benchmark-item request.
+
+  (2026-11-30: f80c4c9, owner "chạy đi".)
 
 ## 4. Run (ask the owner before each launch)
 
-- [ ] 4.1 Legal part as a `systemd-run --user` unit; `--resume` after technical stops; a refusal pauses for the owner.
-- [ ] 4.2 Reading part, after the legal part is final.
+- [x] 4.1 Legal part as a `systemd-run --user` unit; `--resume` after technical stops; a refusal pauses for the owner.
+- [x] 4.2 Reading part, after the legal part is final.
 
   (2026-11-30 00:25: amendment A1 (owner: 'nếu ổn thì bắt đầu chạy luôn'): the reading part starts while legal launch 1 runs; both at once.)
 
   (2026-11-30 01:12: first refusal, Vi-DROP 1467 O-r1 (direct, own passage); both parts paused. Amendment A2 (owner): hold out only O of 1467; tool_choice 'none' 400s in omp compaction kept as is and recorded.)
 
   (2026-11-30 08:59: second refusal, Vi-DROP 7624 O-r2 (direct, own passage); both paused. Amendment A3 (owner): no further O attempt; the completed O attempts stay descriptive.)
-- [ ] 4.3 Run record (launches, pauses, amendments, tokens, cost) appended to the detail card.
+- [x] 4.3 Run record (launches, pauses, amendments, tokens, cost) appended to the detail card.
 
 ## 5. Analysis and write-up
 
-- [ ] 5.1 Run `analyze_agent_muse` once per part; record each report's SHA-256 in the card.
+- [x] 5.1 Run `analyze_agent_muse` once per part; record each report's SHA-256 in the card.
+
+  (2026-11-30: legal `93302d20…`, reading `ec945009…`. Within Muse, only S1 (OMPF − DSHF, −1.93) and the three agent-versus-baseline tests on Part S and reading are detected. Run record appended to the detail card: both parts complete, 2 refusals (both direct O), amendments A1–A3, the tool_choice and max_output_tokens route errors, USD 11.5.)
 - [ ] 5.2 Thesis Chapter 5 and Notion, with the owner's go.

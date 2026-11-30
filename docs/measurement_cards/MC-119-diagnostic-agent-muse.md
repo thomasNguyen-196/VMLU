@@ -138,3 +138,101 @@ A dry run checked only the code. It relabelled MiMo's registered score files as 
   - `code_benchmark/analyze_agent_muse.py`;
   - tests `test_agent_muse.py` (26) and `test_analyze_agent_muse.py` (4).
 - **Outputs:** `all_res/diagnostic_agent_muse/run/{muse-spark-1-3-legal-agent,muse-spark-1-3-reading-agent}/`. Nothing is uploaded.
+
+## Run record (appended 2026-11-30 after both parts completed; the registered text above is unchanged)
+
+**Launches (+07).** Each launch was a `systemd-run --user` unit.
+
+| Part | Launch | Start | Why | End |
+|---|---|---|---|---|
+| Legal | 1 | 2026-11-30 00:11 | owner "chạy đi" | paused 01:12 (first refusal) |
+| Reading | 1 | 00:24 | amendment A1 | paused 01:12 |
+| Both | resume 1 | 08:16 | after amendment A2 | paused 08:59 (second refusal) |
+| Both | resume 2 | 09:38 | after amendment A3 | reading incomplete 13:54 (one upstream 5xx); legal incomplete 14:59 (six technical 400s) |
+| Reading | resume 3 | 13:54 | re-run of the 5xx | **complete** |
+| Legal | resume 3 | 15:00 | re-run of the six 400s | **complete** |
+
+Before each resume, one harmless ping ("Thủ đô của Việt Nam là gì?") answered HTTP 200, so the account was not blocked.
+
+**Amendments.** All are in `registration.json`, each committed before the launch it governs.
+- **A1 (819e310, 00:25).** The owner said "nếu ổn thì bắt đầu chạy luôn": the reading part ran alongside the legal part. That gave up the registered order "legal first, never both at once". A refusal in either part still paused both, through the shared `PAUSED.json`.
+- **A2 (7902f2b).** First refusal, at 01:12:41: the direct O attempt `vi-drop-200:1467:O-r1`. It carried the frozen reading prompt with its own passage, a military radiation-decontamination text that MC-108 also had refused under S. OpenCode Go's error code was `upstream_error` and its message named a content policy.
+  - The owner said "Chỉ bỏ nhánh O của 1467": O-r1 and O-r2 of 1467 were held out (new rule `hold_out_attempts` in the runner and the analysis). The item stays in every registered test.
+  - The same item's OMPF-r1, which read the passage through tools, had completed.
+- **A3 (34fdf92).** Second refusal, at 08:59:35: the direct O attempt `vi-drop-200:7624:O-r2`, its own passage about the Ki-61 fighter aircraft.
+  - The owner said "Bỏ nhánh O phần còn lại": 532 O run keys were held out, namely every O attempt not yet complete plus the refused one.
+  - The 266 completed O attempts remain as a descriptive, partial O arm. O is in no registered test.
+
+**Refusals.** Two in total, both on the direct O arm, out of 269 O attempts sent.
+- No agent attempt, C attempt or legal attempt was refused: 0 refusals in 8,368 attempts (legal 5,168; reading DSHF, OMPF, OMPS and C 3,200), the Penal Code items included.
+- Both pauses worked as registered. Neither refused prompt was re-sent. After a pause, the relays answered 8 requests locally (`refused_paused`) and forwarded nothing. In-flight attempts ended `halted_paused` and were re-run on resume.
+- Finding: on this route a refusal arrives with error code `upstream_error`, not `content_policy_violation`. The guard matched it on the message.
+
+**Effort.** Both relays together forwarded 30,562 requests (legal 18,760, reading 11,802). Every one carried `reasoning_effort: "xhigh"`, added by the relay, and none carried an effort field from a harness.
+
+**Route incompatibilities.** Both are technical, not refusals.
+1. **omp's compaction and `tool_choice`.** omp's compaction requests carry `tool_choice: "none"`. OpenCode Go rejects that for Muse with HTTP 400 ("only `auto` is supported for `tool_choice`"). This hit 168 omp attempts. The owner kept the condition unchanged ("Giữ nguyên, ghi biên bản").
+   - **Legal:** 104 attempts (OMPF 51, OMPS 53). 100 completed and 4 ended at the 30-request cap.
+   - **Reading:** 64 attempts (OMPF 32, OMPS 32). 43 completed and 21 ended at the request cap. Those 21 are every request-cap outcome of the reading part (OMPF 12, OMPS 9). They are terminal and scored 0, and they bear on R1 and R3; see the exploratory check after the analysis.
+2. **dsh near a full context.** Six DSHF attempts were answered HTTP 400 ("`max_output_tokens` must be ≥ 16"): dsh had asked for a cap below 16 near a full context. The attempts were technical, and each completed on re-run in legal resume 3.
+
+**Final outcomes**, last row per attempt.
+
+| Part, arm | Attempts | complete | answer_cap | request_cap | refused | technical |
+|---|---|---|---|---|---|---|
+| Legal DSHF | 1,292 | 1,290 | 2 | 0 | 0 | 0 |
+| Legal OMPF | 1,292 | 1,291 | 0 | 1 | 0 | 0 |
+| Legal OMPS | 1,292 | 1,289 | 0 | 3 | 0 | 0 |
+| Legal B | 492 | 492 | 0 | 0 | 0 | 0 |
+| Legal C | 800 | 791 | 9 | 0 | 0 | 0 |
+| Reading DSHF | 800 | 800 | 0 | 0 | 0 | 0 |
+| Reading OMPF | 800 | 788 | 0 | 12 | 0 | 0 |
+| Reading OMPS | 800 | 791 | 0 | 9 | 0 | 0 |
+| Reading C | 800 | 788 | 12 | 0 | 0 | 0 |
+| Reading O, sent | 269 | 266 | 0 | 0 | 2 | 1 (halted, then held out by A3) |
+
+`answer_cap`, `request_cap` and `refused` are terminal and score 0, as in MC-112 to MC-118.
+
+**Tokens and cost.**
+- **Legal:** 198.2M reported tokens in the final attempts (200.5M with every try), 7.76M of them reasoning and 134.0M cached prompt tokens.
+- **Reading:** 99.7M (100.4M with every try), 6.44M reasoning and 71.0M cached.
+- **Cost estimate** at the listed Muse prices: USD 7.71 (legal) plus USD 3.79 (reading), about USD 11.5 including the USD 0.03 smoke. Both parts stayed well under their guards (700M and 590M).
+
+**Registered analysis, run once per part on 2026-11-30.**
+- **Reports:** legal `agent_muse_legal_report.json`, sha256 `93302d20…`; reading `agent_muse_reading_report.json`, sha256 `ec945009…`. Both are in each part's `analysis/` directory.
+- **Held out:** in the reading part, the 534 O run keys of A2 and A3 leave the O arm only. Every registered test keeps all its items: 246, 400 and 400.
+
+| Family | OMPF − DSHF | DSHF − baseline | OMPS − OMPF |
+|---|---|---|---|
+| legal_M (246, correctness, margin 2.24) | M1 −1.02, Holm p .57: no clear difference | M2 +3.25 vs B, p .14: no clear difference | M3 +0.81, p .57: no clear difference |
+| legal_S (400, token-F1) | S1 −1.93, p .0014: **OMPF worse than DSHF** | S2 +33.66 vs C, p .0001: DSHF better | S3 +0.76, p .10: no clear difference |
+| reading_R (400, recall R) | R1 +0.40, p 1.0: no clear difference | R2 +39.55 vs C, p .0001: DSHF better | R3 +0.24, p 1.0: no clear difference |
+| reading_F1 (400, token-F1) | F1 −0.56, p .50: no clear difference | F2 +37.84 vs C, p .0001: DSHF better | F3 +0.80, p .33: no clear difference |
+
+**Beside, not tested.** Draws 1–2. Each cell is Muse / Qwen / MiMo.
+
+| | OMPF − DSHF | OMPS − OMPF |
+|---|---|---|
+| legal_M | −1.02 / −8.94 / +5.69 | +0.81 / +4.27 / −2.85 |
+| legal_S | −1.93 / −4.28 / +7.36 | +0.76 / +5.74 / −9.00 |
+| reading_R | +0.40 / +2.43 / −0.47 | +0.24 / +2.78 / +1.51 |
+
+- **Muse against Qwen,** per item, legal_M OMPF − DSHF: +7.93, CI [2.85, 13.41].
+- **Muse against MiMo,** on the same test: −6.71, CI [−10.37, −3.25].
+- **legal_S:** +2.35 against Qwen, CI [−0.89, 5.63]; −9.29 against MiMo, CI [−11.83, −6.63].
+- **Arm means.**
+  - legal_M: DSHF 93.3, OMPF 92.3, OMPS 93.1, B 90.0. Qwen's are 77.4, 68.5, 72.8 and 72.4; MiMo's are 85.6, 91.3, 88.4 and 81.5.
+  - legal_S: DSHF 75.3, OMPF 73.3, C 41.6.
+  - Reading R: DSHF 72.7, OMPF 73.1, OMPS 73.3, C 33.1.
+- **Reading.** Muse's harness gap is near zero on every family. On the legal items it lies between Qwen's (omp clearly worse) and MiMo's (omp clearly better). Swapping in dsh's prompt (OMPS) changes nothing for Muse. Muse scores higher than both small models in every arm.
+
+**Exploratory, after the registered analysis.** This drops the 10 reading items whose OMPF or OMPS attempts ended at the request cap after omp's failed compaction.
+
+| Test | All 400 items | 390 items left |
+|---|---|---|
+| R1 | +0.40 | +0.69 [−0.95, 2.33] |
+| R3 | +0.24 | +0.10 [−0.98, 1.18] |
+| F1 | −0.56 | −0.33 |
+| F3 | +0.80 | +0.70 |
+
+The route incompatibility does not drive the reading results. MC-117's strict "only the letter" recount on Part M has not been run yet.
