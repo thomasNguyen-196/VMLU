@@ -62,4 +62,6 @@ Model and endpoint for every request task below: `muse-spark-1.3-contributor` th
 - [x] 5.1 Run `analyze_agent_muse` once per part; record each report's SHA-256 in the card.
 
   (2026-11-30: legal `93302d20…`, reading `ec945009…`. Within Muse, only S1 (OMPF − DSHF, −1.93) and the three agent-versus-baseline tests on Part S and reading are detected. Run record appended to the detail card: both parts complete, 2 refusals (both direct O), amendments A1–A3, the tool_choice and max_output_tokens route errors, USD 11.5.)
-- [ ] 5.2 Thesis Chapter 5 and Notion, with the owner's go.
+- [x] 5.2 Thesis Chapter 5 and Notion, with the owner's go.
+
+  (2026-11-30, owner "yes": Chapter 5 Markdown gains §5.9 MC-119 with Bảng 5.7 (discussion becomes §5.10), Chapter 7 one paragraph, Bảng 5.1 one row; backups in `kltn_draft/luu_tru/`. The Open Prism (LaTeX) copy is not yet updated. Notion core page §23 MC-119 (appendix now §24) and the plan page's 06/12 row. Strict letter-only recount committed fb3dc63.)
