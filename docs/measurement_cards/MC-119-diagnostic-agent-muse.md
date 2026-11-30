@@ -236,3 +236,35 @@ Before each resume, one harmless ping ("Thủ đô của Việt Nam là gì?") a
 | F3 | +0.80 | +0.70 |
 
 The route incompatibility does not drive the reading results. MC-117's strict "only the letter" recount on Part M has not been run yet.
+
+**Exploratory, 2026-11-30: strict "only the letter" recount on Part M** (`explore_agent_muse_strict`, report `strict_letter_part_m.json` sha256 `b3fce576…`). This was not registered and was run after the registered report was read.
+- **The rule.** It is MC-117's follow-up rule unchanged: an answer is right only when it is one letter A–E (markdown, brackets and a full stop allowed) equal to gold. The MC prompt asks for exactly this ("Chỉ đưa ra chữ cái…"). The comparison covers the same 246 items, draws 1–2, for all three models.
+- **Format compliance.** Share of answers that are a lone letter: DSHF / OMPF / OMPS / B.
+  - Muse: 100 / 99.4 / 99.8 / 100.
+  - Qwen: 42.1 / 65.7 / 42.3 / 100.
+  - MiMo: 75.0 / 88.8 / 78.1 / 95.9.
+- **Muse is unchanged.** Strict accuracy, with the registered value after the slash:
+
+  | Arm | Strict / registered |
+  |---|---|
+  | DSHF | 93.3 / 93.3 |
+  | OMPF | 91.9 / 92.3 |
+  | OMPS | 92.9 / 93.1 |
+  | B | 90.0 / 90.0 |
+
+  The gaps barely move:
+
+  | Gap | Strict | Registered |
+  |---|---|---|
+  | OMPF − DSHF | −1.42 [−3.46, 0.20] | −1.02 |
+  | OMPS − OMPF | +1.02 | +0.81 |
+  | DSHF − B | +3.25 | +3.25 |
+
+- **The small models change sign.** Under the strict reading their OMPF − DSHF turns into large omp gains, as MC-117's follow-up found. MiMo − Qwen comes to −2.23, MC-117's value.
+
+  | Model | OMPF − DSHF, strict | Registered | OMPS − OMPF, strict | DSHF − B, strict |
+  |---|---|---|---|---|
+  | Qwen | +12.60 | −8.94 | −13.01 | −39.23 |
+  | MiMo | +10.37 | +5.69 | −10.37 | −6.71 |
+
+- **Reading.** Muse obeys the format in every harness, so the format lines in omp's default prompt give it nothing. Under the strict reading, the two small models' omp advantage is format compliance. The strict-reading differences against them are both negative: −14.02 against Qwen, CI [−19.92, −7.72], and −11.79 against MiMo, CI [−16.46, −7.32].
