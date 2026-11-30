@@ -705,6 +705,16 @@ def held_out(registration: dict[str, Any], part: str) -> set[str]:
     return out
 
 
+def held_out_attempts(registration: dict[str, Any], part: str) -> set[str]:
+    """Run keys the owner's amendments hold out of the part's remaining sends (rule `hold_out_attempts`, amendment A2:
+    one arm of one item rather than the whole item)."""
+    out: set[str] = set()
+    for amendment in amendments(registration, "hold_out_attempts"):
+        if amendment.get("part") in (part, "both"):
+            out.update(str(key) for key in amendment.get("run_keys") or [])
+    return out
+
+
 def hash_keys(manifest: dict[str, Any]) -> list[str]:
     return sorted(key for key in manifest if key.endswith("sha256"))
 
@@ -1236,12 +1246,13 @@ def main(argv: list[str] | None = None) -> int:
                          bad, pause)
     pr.base.request = make_request(part, card_id, guard, outage, operational["max_in_flight"], bad, direct, pause)
     output.mkdir(parents=True, exist_ok=True)
-    skipped = held_out(registration, part)
+    skipped, skipped_attempts = held_out(registration, part), held_out_attempts(registration, part)
     items = [item for item in dp.verify_manifest_rows(manifest, rebuilt)
-             if f"{item.dataset_id}:{item.item_id}" not in skipped]
+             if f"{item.dataset_id}:{item.item_id}" not in skipped and item.run_key not in skipped_attempts]
     with (output / "operator_events.jsonl").open("a", encoding="utf-8") as ledger:
         ledger.write(json.dumps({"at": pr.base.now(), "resume": resume, "runner_sha256": v1.sha256_file(Path(__file__)),
                                  "operational": operational, "held_out_items": sorted(skipped),
+                                 "held_out_attempts": sorted(skipped_attempts),
                                  "attempts_to_send": len(items), "note": args.note}, ensure_ascii=False) + "\n")
     with EffortRelay(endpoint, pause, output / "relay_log.jsonl", timeout=protocol["relay"]["timeout_seconds"],
                      session_header=protocol["model"]["session_header"]) as relay, \

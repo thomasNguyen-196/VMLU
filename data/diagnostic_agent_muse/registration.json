@@ -67,6 +67,26 @@
    "basis": "Legal launch 1 at 173 attempts (00:05-00:24 +07): 0 refusals, 0 technical errors, 172 complete plus one request_cap (terminal, scored 0, MC-112's rule); about 35,000 reported tokens per attempt, projecting about 180 million for the legal part, under its 700,000,000 guard. Running both parts at once roughly halves the wall time; OpenCode Go's limits are shared, and a 429 halts a launch without scoring.",
    "unchanged": "items, tasks, arms, routes, effort, caps, budgets, the refusal guard, the per-item lock and the analysis",
    "not_edited": "the detail card and measurement_card.md: their SHA-256 values are in the running legal condition; this amendment goes into the run record after the runs"
+  },
+  {
+   "id": "A2",
+   "rule": "hold_out_attempts",
+   "part": "reading",
+   "run_keys": [
+    "vi-multimodel-v1-vi-drop-200:1467:O-r1",
+    "vi-multimodel-v1-vi-drop-200:1467:O-r2"
+   ],
+   "pause_at": "2026-11-29T18:12:41+00:00",
+   "date": "2026-11-30 (+07)",
+   "authorized": "owner, 2026-11-30: 'Chỉ bỏ nhánh O của 1467' (hold out only the O arm of Vi-DROP 1467)",
+   "refusal": "2026-11-30 01:12:41 +07, reading part: the direct O attempt vi-multimodel-v1-vi-drop-200:1467:O-r1 (the frozen reading prompt with the item's own passage, a military radiation-decontamination text that Muse 1.2 also refused in MC-108 under the S prompt) was answered HTTP 400; OpenCode Go's error code was upstream_error and its message named a content policy. Relay request 1767, session vmlu-mc119-r-1ca7040b2483bbc6. It was not re-sent. The pause stopped both parts: legal at 713 of 5,168 complete (0 refusals), reading at 630 of 4,000 complete; 11 legal and 9 reading in-flight attempts ended halted_paused (technical, re-run by --resume). The relays turned away 4 requests locally; no other refusal was recorded (the pause file's `later` list is empty). The same item's OMPF-r1, which read the passage through omp's tools, had completed without a refusal.",
+   "change": "O of item 1467 is held out: O-r2 is not sent, and O-r1 (refused) and O-r2 leave the O arm. O is in no registered test, so the item stays in every registered test; its other seven attempts (DSHF, OMPF, OMPS and C, both draws, OMPF-r1 already complete) are sent. A further refusal pauses both parts again.",
+   "also_decided": "omp's compaction requests carry tool_choice 'none', which OpenCode Go rejects for Muse with a technical HTTP 400 ('only auto is supported for tool_choice'). Through the pause it met 10 omp attempts (legal 3, reading 7): 8 completed, 2 ended at the 30-request cap (terminal, scored 0). Owner: kept as is ('Giữ nguyên, ghi biên bản'), reported per arm in the run record; the condition does not change mid-run.",
+   "code": {
+    "code_benchmark/run_agent_muse.py": "c3386071d9b49ac819ab90bc8ac164ba50b973e29419d09af28f15d4e9b4616b",
+    "code_benchmark/analyze_agent_muse.py": "aed2c6b9037fba340ecc59232b8771faf56ebe58053c2bd51552d08112d293c9",
+    "change": "rule hold_out_attempts (runner: skip the run keys; analysis: drop them from their arm); runner_sha256 is an implementation field, so --resume keeps the frozen condition"
+   }
   }
  ]
 }

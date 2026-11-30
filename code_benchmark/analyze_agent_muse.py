@@ -13,7 +13,8 @@ registered SHA-256: Qwen's legal files through MC-116's protocol, MiMo's MC-116 
 both models' MC-118 files); per item, Muse's (OMPF - DSHF) and (OMPS - OMPF) minus each other model's, with a
 bootstrap CI; per arm, the three models' means; per arm, Muse's outcomes, requests, tool calls, tokens and cap hits.
 
-Items an owner's amendment held out (rule `hold_out`) leave every family of their part; the report lists them.
+Items an owner's amendment held out (rule `hold_out`) leave every family of their part, and attempts held out
+(rule `hold_out_attempts`) leave their arm; the report lists both under `held_out_items`.
 
 From the repo root:
   .venv/bin/python -m code_benchmark.analyze_agent_muse --part legal|reading
@@ -75,12 +76,13 @@ def reference_rows(protocol: dict[str, Any], name: str, root: Path = am.ROOT) ->
     return _read_jsonl(path)
 
 
-def without(manifest: dict[str, Any], held: set[str]) -> dict[str, Any]:
-    """The manifest with the held-out items removed from its rows and parts."""
-    if not held:
+def without(manifest: dict[str, Any], held: set[str], held_attempts: set[str] = frozenset()) -> dict[str, Any]:
+    """The manifest with the held-out items removed from its rows and parts, and the held-out attempts from its rows."""
+    if not held and not held_attempts:
         return manifest
     out = copy.deepcopy(manifest)
-    out["items"] = [row for row in out["items"] if dp.item_key(row["dataset_id"], row["item_id"]) not in held]
+    out["items"] = [row for row in out["items"] if dp.item_key(row["dataset_id"], row["item_id"]) not in held
+                    and dp.run_key(row) not in held_attempts]
     if "parts" in out:
         out["parts"] = {part: [key for key in keys if key not in held] for part, keys in out["parts"].items()}
     return out
@@ -157,11 +159,11 @@ def build_report(part: str, run_dir: Path, root: Path = am.ROOT, protocol: dict[
     protocol = protocol or am.load_protocol()
     manifest = manifest or am.load_frozen_manifest(part)
     registration = registration if registration is not None else rm.load_registration()
-    held = rm.held_out(registration, part)
-    scored = without(manifest, held)
+    held, held_attempts = rm.held_out(registration, part), rm.held_out_attempts(registration, part)
+    scored = without(manifest, held, held_attempts)
     scores_path = run_dir / "scores.jsonl"
     rows = [row for row in _read_jsonl(scores_path)
-            if dp.item_key(row["dataset_id"], row["item_id"]) not in held]
+            if dp.item_key(row["dataset_id"], row["item_id"]) not in held and dp.run_key(row) not in held_attempts]
     muse = alv2.load_cells(rows, scored)
     keys_by_scope = scopes(part, scored)
     others = other_cells(protocol, part, root) if others is None else others
@@ -170,7 +172,7 @@ def build_report(part: str, run_dir: Path, root: Path = am.ROOT, protocol: dict[
                            "manifest_sha256": manifest["manifest_sha256"], "scores_sha256": v1.sha256_file(scores_path),
                            "reference_sha256": {name: spec["sha256"] for name, spec in protocol["reference"].items()
                                                 if isinstance(spec, dict)},
-                           "held_out_items": sorted(held), "families": {}}
+                           "held_out_items": sorted(held) + sorted(held_attempts), "families": {}}
     beside: dict[str, Any] = {}
     for family in FAMILIES[part]:
         spec = plan[family]

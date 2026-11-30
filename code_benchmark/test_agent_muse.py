@@ -280,6 +280,13 @@ class TestAmendments(unittest.TestCase):
             rm.budget_tokens(protocol, {"amendments": [{"rule": "budget_tokens", "part": "legal",
                                                         "budget_tokens": 50}]}, "legal")
 
+    def test_held_out_attempts(self):
+        registration = {"amendments": [{"id": "A2", "rule": "hold_out_attempts", "part": "reading",
+                                        "run_keys": ["d:1:O-r1", "d:1:O-r2"]}]}
+        self.assertEqual(rm.held_out_attempts(registration, "reading"), {"d:1:O-r1", "d:1:O-r2"})
+        self.assertEqual(rm.held_out_attempts(registration, "legal"), set())
+        self.assertEqual(rm.held_out(registration, "reading"), set())
+
     def test_clear_pause_needs_matching_amendment(self):
         with tempfile.TemporaryDirectory() as tmp:
             pause_path, archive = Path(tmp) / "PAUSED.json", Path(tmp) / "pauses"

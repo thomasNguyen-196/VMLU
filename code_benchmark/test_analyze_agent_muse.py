@@ -36,8 +36,7 @@ class TestDryRun(unittest.TestCase):
     def report(self, part: str, names: list[str], registration: dict | None = None) -> dict:
         if not _available(self.protocol, names):
             self.skipTest("registered score files are not on this machine")
-        run_dir = Path(self.tmp.name) / f"{part}-{len(registration or {})}"
-        run_dir.mkdir()
+        run_dir = Path(tempfile.mkdtemp(prefix=f"{part}-", dir=self.tmp.name))
         rows = [row for name in names for row in _rows(self.protocol["reference"][name]["path"])]
         (run_dir / "scores.jsonl").write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n",
                                               encoding="utf-8")
@@ -74,6 +73,13 @@ class TestDryRun(unittest.TestCase):
         report = self.report("reading", ["mc118_scores_mimo"], registration)
         self.assertEqual(report["held_out_items"], [first])
         self.assertEqual(report["families"]["reading_R"]["n_items"], 399)
+
+    def test_held_out_attempts_leave_only_their_arm(self):
+        keys = ["vi-multimodel-v1-vi-drop-200:1467:O-r1", "vi-multimodel-v1-vi-drop-200:1467:O-r2"]
+        registration = {"amendments": [{"id": "A2", "rule": "hold_out_attempts", "part": "reading", "run_keys": keys}]}
+        report = self.report("reading", ["mc118_scores_mimo"], registration)
+        self.assertEqual(report["held_out_items"], keys)
+        self.assertEqual(report["families"]["reading_R"]["n_items"], 400)
 
     def test_incomplete_cells_fail(self):
         cells = {"a:1": {"DSHF1": {}, "DSHF2": {}, "OMPF1": {}}}
