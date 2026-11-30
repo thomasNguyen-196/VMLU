@@ -51,6 +51,8 @@ Model and endpoint for every request task below: `muse-spark-1.3-contributor` th
   (2026-11-30 00:25: amendment A1 (owner: 'nếu ổn thì bắt đầu chạy luôn'): the reading part starts while legal launch 1 runs; both at once.)
 
   (2026-11-30 01:12: first refusal, Vi-DROP 1467 O-r1 (direct, own passage); both parts paused. Amendment A2 (owner): hold out only O of 1467; tool_choice 'none' 400s in omp compaction kept as is and recorded.)
+
+  (2026-11-30 08:59: second refusal, Vi-DROP 7624 O-r2 (direct, own passage); both paused. Amendment A3 (owner): no further O attempt; the completed O attempts stay descriptive.)
 - [ ] 4.3 Run record (launches, pauses, amendments, tokens, cost) appended to the detail card.
 
 ## 5. Analysis and write-up
