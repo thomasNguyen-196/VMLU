@@ -55,7 +55,11 @@ itself.
 - Column widths are kept byte for byte from the project's current copy. A table is matched by its caption, or by
   its header row when it has no caption.
 - A new table reuses the widths of an existing table whose headers match from the second column on.
-- Otherwise it gets widths from the square root of the longest cell.
+- Otherwise, or when `push --reset-widths <caption text>` names it, widths come from the printed width of the cells
+  (Times-Roman metrics at the table font, `\footnotesize` 10.91 pt, on the 453.5 pt text width): every header stays
+  on one line and no word is cut, then the space left goes where it puts the most body cells on one line, and each
+  column keeps pandoc's alignment. When the headers alone are wider than the line they are scaled down and wrap;
+  keep the existing widths of such a table rather than resetting it.
 
 **Figures.**
 - An image alone in a paragraph, followed by `*Hình X.Y. Caption.*`, becomes a figure. The caption doubles as the

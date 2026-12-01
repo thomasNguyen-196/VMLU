@@ -226,12 +226,15 @@ def main(argv: list[str] | None = None) -> int:
     pu.add_argument("keys", nargs="+", choices=list(CHAPTERS))
     pu.add_argument("--label", required=True, help="history label after the push (at most 100 characters)")
     pu.add_argument("--figure", action="append", default=[], help="a PNG in kltn_draft/hinh/ to upload")
+    pu.add_argument("--reset-widths", action="append", default=[],
+                    help="recompute the column widths of tables whose caption contains this text")
     sc = sub.add_parser("selfcheck")
     sc.add_argument("folder", type=Path)
     args = ap.parse_args(argv)
     if args.command == "status":
         return status(args.keys)
     if args.command == "push":
+        md2tex.RESET_WIDTHS = tuple(args.reset_widths)
         return push(args.keys, args.label, args.figure)
     return selfcheck(args.folder)
 

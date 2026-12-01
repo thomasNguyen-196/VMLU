@@ -5,13 +5,15 @@ Conversion: pandoc 3.9 (pypandoc_binary) with `markdown-auto_identifiers+lists_w
   * header: "% Chương N, chuyển từ <file> (bản nháp Markdown) sang LaTeX." then the draft's leading <!-- note --> as a
     % line;
   * table widths: a table whose caption already exists in the reference LaTeX (the project's current copy) keeps that
-    column specification byte for byte; a new table gets widths from its cell lengths (square root, clamped).
+    column specification byte for byte; a new table (or one named with sync.py --reset-widths) gets widths from the
+    printed width of its cells, so headers stay on one line (column_widths).
 """
 from __future__ import annotations
 
 import math
 import re
 import subprocess
+import unicodedata
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -72,29 +74,105 @@ def specs_by_caption(tex: str) -> dict[str, str]:
     return {table_key(tex, m): m.group("spec") + "  " + m.group("last") for m in SPEC.finditer(tex)}
 
 
-def table_rows(tex: str, start: int) -> list[list[str]]:
-    """Cells of the longtable starting at `start` (header and body), from pandoc's output."""
+# Column widths of a new table are computed from the printed width of its cells, in points. Page and font of the
+# thesis (hcmuitthesis.cls + pandoc-macros.tex): A4 with 3 cm and 2 cm margins, tables in \footnotesize (10.91 pt)
+# with \tabcolsep 3 pt. Character widths are Times-Roman's (mathptmx), in 1/1000 em; a math minus measured 0.78 em
+# in the 01/12 PDF.
+TEXT_PT, FONT_PT, TABCOLSEP_PT, SLACK_PT, PROSE_PT = 453.5, 10.91, 3.0, 1.0, 190.0
+_TIMES = dict(zip(
+    " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+    [250, 333, 408, 500, 500, 833, 778, 180, 333, 333, 500, 564, 250, 333, 250, 278] + [500] * 10
+    + [278, 278, 564, 564, 564, 444, 921, 722, 667, 667, 722, 611, 556, 722, 722, 333, 389, 722, 611, 889, 722, 722,
+       556, 722, 667, 556, 611, 722, 722, 944, 722, 722, 611, 333, 278, 333, 469, 500, 333, 444, 500, 444, 500, 444,
+       333, 500, 500, 278, 278, 500, 278, 778, 500, 500, 500, 500, 333, 389, 278, 500, 500, 722, 500, 500, 444, 480,
+       200, 480, 541], strict=True))
+_TIMES.update({"−": 780, "–": 500, "—": 1000, "…": 1000, "“": 444, "”": 444, "‘": 333, "’": 333, "×": 564,
+               "≈": 549, "≤": 549, "≥": 549, "Đ": 722, "đ": 500})
+_ESCAPES = [(r"\\\(-\\\)|\$-\$", "−"), (r"\\[()]|(?<!\\)\$", ""), (r"\\textless(\{\})?", "<"), (r"\\textgreater(\{\})?", ">"),
+            (r"\\ldots(\{\})?", "…"), (r"\\textasciitilde(\{\})?", "~"), (r"\\([%&_#$])", r"\1")]
+MINIPAGE = re.compile(r"\\begin\{minipage\}\[b\]\{\\linewidth\}\\(?:raggedright|raggedleft|centering)\n(.*?)\n\\end\{minipage\}",
+                      re.S)
+ALIGN = re.compile(r">\{(\\(?:raggedright|raggedleft|centering))\\arraybackslash\}")
+
+
+def printed_pt(cell: str) -> float:
+    """Printed width of a table cell in points (LaTeX commands dropped, \\texttt at 600/1000 em a character)."""
+    mono = sum(len(t) for t in re.findall(r"\\texttt\{([^}]*)\}", cell))
+    cell = re.sub(r"\\texttt\{[^}]*\}", "", cell)
+    for pattern, repl in _ESCAPES:
+        cell = re.sub(pattern, repl, cell)
+    text = " ".join(re.sub(r"\\[a-zA-Z]+\*?|[{}]", "", cell).split())
+    units = 0
+    for ch in text:
+        if ch not in _TIMES:
+            ch = unicodedata.normalize("NFD", ch)[0]
+        units += _TIMES.get(ch, 500)
+    return (units + 600 * mono) * FONT_PT / 1000
+
+
+def table_rows(tex: str, start: int) -> tuple[list[str], list[list[str]]]:
+    """Header cells and body rows of the longtable starting at `start`, from pandoc's output."""
     end = tex.index("\\end{longtable}", start)
-    body = tex[start:end]
-    body = re.sub(r"\\begin\{minipage\}\[b\]\{\\linewidth\}\\raggedright\n(.*?)\n\\end\{minipage\}", r"\1", body, flags=re.S)
-    rows = []
-    for line in body.split("\n"):
-        if line.endswith("\\\\") and "&" in line:
-            rows.append([c.strip() for c in line[:-2].split("&")])
-    return rows
+    block = MINIPAGE.sub(r"\1", tex[start:end])
+    head_part, _, rest = block.partition("\\endfirsthead")
+    body_part = rest.partition("\\endlastfoot")[2]
+
+    def rows(part: str) -> list[list[str]]:
+        return [[c.strip() for c in line[:-2].split("&")] for line in part.split("\n")
+                if line.endswith("\\\\") and "&" in line]
+    head = rows(head_part)
+    return (head[-1] if head else []), rows(body_part)
 
 
-def heuristic_spec(n: int, rows: list[list[str]]) -> str:
-    lengths = []
+def column_widths(head: list[str], body: list[list[str]], n: int) -> list[float]:
+    """Widths in points: every header stays on one line and no word is cut (the floor); the space left goes where it
+    puts the most body cells on one line (cells longer than PROSE_PT wrap anyway); the rest is shared out in
+    proportion. Only when the floors alone overflow the line are they scaled down (then headers wrap)."""
+    usable = TEXT_PT - 2 * (n - 1) * TABCOLSEP_PT
+    floor, cells = [], []
     for col in range(n):
-        longest = max((len(re.sub(r"\\[a-zA-Z]+|[{}]", "", r[col])) for r in rows if col < len(r)), default=4)
-        lengths.append(min(max(math.sqrt(max(longest, 1)), 2.2), 9.0))
-    total = sum(lengths)
-    widths = [round(v / total, 4) for v in lengths]
-    widths[-1] = round(1 - sum(widths[:-1]), 4)
+        h = printed_pt(head[col]) if col < len(head) else 0.0
+        texts = [r[col] for r in body if col < len(r) and r[col]]
+        words = [printed_pt(w) for t in texts for w in t.split()]
+        floor.append(max([h] + words) + SLACK_PT)
+        cells.append(sorted(w + SLACK_PT for w in map(printed_pt, texts) if w + SLACK_PT <= PROSE_PT))
+    if sum(floor) > usable:
+        return [f * usable / sum(floor) for f in floor]
+    # knapsack over half points: best[b] = (cells on one line, -width used) with b half points spent on top of floors
+    budget = int((usable - sum(floor)) * 2)
+    best = [(0, 0)] + [(-1, 0)] * budget
+    choice: list[list[int]] = [[0] * (budget + 1)]
+    for col in range(n):
+        steps = sorted({max(0, math.ceil((w - floor[col]) * 2)) for w in cells[col]} | {0})
+        new, pick = [(-1, 0)] * (budget + 1), [0] * (budget + 1)
+        for b in range(budget + 1):
+            for s in steps:
+                if s > b or best[b - s][0] < 0:
+                    continue
+                fit = sum(w <= floor[col] + s / 2 for w in cells[col])
+                cand = (best[b - s][0] + fit, best[b - s][1] - s)
+                if cand > new[b]:
+                    new[b], pick[b] = cand, s
+        best = new
+        choice.append(pick)
+    b = max(range(budget + 1), key=lambda i: best[i])
+    extra = [0.0] * n
+    for col in range(n - 1, -1, -1):
+        extra[col] = choice[col + 1][b] / 2
+        b -= choice[col + 1][b]
+    widths = [f + e for f, e in zip(floor, extra, strict=True)]
+    left = usable - sum(widths)
+    return [w + left * w / sum(widths) for w in widths]
+
+
+def heuristic_spec(n: int, head: list[str], body: list[list[str]], aligns: list[str]) -> str:
+    """Column specification for a new table, in pandoc's form, keeping pandoc's alignment of each column."""
+    widths = column_widths(head, body, n)
+    fractions = [round(w / sum(widths), 4) for w in widths]
+    fractions[-1] = round(1 - sum(fractions[:-1]), 4)
     pad = f"{2 * (n - 1)}\\tabcolsep"
-    cols = [f"  >{{\\raggedright\\arraybackslash}}p{{(\\linewidth - {pad}) * \\real{{{w:.4f}}}}}" for w in widths]
-    return "\n".join(cols)
+    return "\n".join(f"  >{{{a}\\arraybackslash}}p{{(\\linewidth - {pad}) * \\real{{{f:.4f}}}}}"
+                     for a, f in zip(aligns, fractions, strict=True))
 
 
 def header_tail(tex: str, m: re.Match) -> str:
@@ -106,8 +184,11 @@ def header_tail(tex: str, m: re.Match) -> str:
     return "|".join(" ".join(c.split()) for c in cells[1:])
 
 
+RESET_WIDTHS: tuple[str, ...] = ()  # caption substrings whose widths are recomputed (sync.py --reset-widths)
+
+
 def fix_tables(tex: str, reference: str | None) -> tuple[str, list[str]]:
-    known = specs_by_caption(reference or "")
+    known = {k: v for k, v in specs_by_caption(reference or "").items() if not any(r in k for r in RESET_WIDTHS)}
     alike = {}
     for m in SPEC.finditer(reference or ""):
         alike.setdefault(header_tail(reference, m), m.group("spec") + "  " + m.group("last"))
@@ -119,11 +200,14 @@ def fix_tables(tex: str, reference: str | None) -> tuple[str, list[str]]:
         if caption in known:
             spec = known[caption]
             notes.append(f"kept widths: {caption[:50]}")
-        elif header_tail(tex, m) in alike and alike[header_tail(tex, m)].count(">{") == n:
+        elif (header_tail(tex, m) in alike and alike[header_tail(tex, m)].count(">{") == n
+              and not any(r in caption for r in RESET_WIDTHS)):
             spec = alike[header_tail(tex, m)]
             notes.append(f"alike widths: {caption[:50]}")
         else:
-            spec = heuristic_spec(n, table_rows(tex, m.start()))
+            head, body = table_rows(tex, m.start())
+            aligns = ALIGN.findall(m.group("spec") + m.group("last")) or ["\\raggedright"] * n
+            spec = heuristic_spec(n, head, body, aligns)
             notes.append(f"new widths: {(caption or '(no caption)')[:50]}")
         start = m.start("spec")
         end = m.end("last")
