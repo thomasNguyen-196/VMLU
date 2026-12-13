@@ -152,7 +152,7 @@ def status(keys: list[str]) -> int:
 def upload(file_path: Path) -> None:
     boundary = uuid.uuid4().hex
     body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{file_path.name}\"\r\n"
-            f"Content-Type: image/png\r\n\r\n").encode() + file_path.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
+            f"Content-Type: {'application/pdf' if file_path.suffix == '.pdf' else 'image/png'}\r\n\r\n").encode() + file_path.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
     s, out, _ = call("POST", f"/projects/{PROJECT}/upload?dir={urllib.parse.quote(FIG_DIR)}", body,
                      content_type=f"multipart/form-data; boundary={boundary}")
     if s not in (200, 201):

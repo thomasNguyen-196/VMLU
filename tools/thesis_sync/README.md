@@ -71,6 +71,6 @@ itself.
   becomes `\item[{[n]}]`, with DOIs and URLs in `\url{}` and commit hashes in `\nolinkurl{}`.
 - The ```` ```mermaid ```` block of chương 3 becomes the pre-drawn `kltn/hinh_3_1_quy_trinh.pdf` at width 0.55
   (table `DRAWN`).
-- The appendices start with one header line and no blank line. Their titles are put in sentence case
-  (`PHỤ LỤC A. CHI TIẾT …` → `Chi tiết …`).
+- The appendices start with one header line and no blank line. Their titles stay in capitals, as the owner set
+  them on Open Prism on 12/12/2026 (`PHỤ LỤC A. CHI TIẾT …` → `CHI TIẾT …`).
 - In appendix B, `$$ … \qquad (B.1)$$` becomes `equation*` with `\tag{B.1}`.

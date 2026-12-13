@@ -218,12 +218,20 @@ def fix_tables(tex: str, reference: str | None) -> tuple[str, list[str]]:
     return "".join(pieces), notes
 
 
+def owner_layout(tex: str) -> str:
+    """Two layout habits of the owner's Open Prism edits (12/12/2026): a \\needspace line sits right above its
+    heading, and a heading's \\label{} goes on the next line."""
+    tex = re.sub(r"^(\\needspace\{[^}]*\})\n\n", r"\1\n", tex, flags=re.M)
+    return re.sub(r"^(\\(?:sub)*section\{.*\})(\\label\{[^}]*\})$", r"\1\n\2", tex, flags=re.M)
+
+
 def convert(md_path: Path, label: str, source_note: str, reference: str | None = None) -> tuple[str, list[str]]:
     md = md_path.read_text(encoding="utf-8")
     comments, body = split_leading_comment(md)
     body, _ = drawn_figures(split_references(body)[0])
     tex = pandoc(comment_blocks(body))
     tex, notes = fix_tables(tex, reference)
+    tex = owner_layout(tex)
     head = [f"% {label}, chuyển từ {md_path.name} {source_note}"] + [f"% {line}" for line in comments]
     return "\n".join(head) + "\n\n" + tex, notes
 
@@ -286,14 +294,14 @@ APPENDIX_TITLE = re.compile(r"^\\chapter\{PHỤ LỤC ([A-Z])\. (.*?)\}$", re.M)
 
 
 def convert_appendix(md_path: Path, reference: str | None = None) -> tuple[str, list[str]]:
-    """Phụ lục A/B: one header line, no blank line, the title in sentence case ("PHỤ LỤC A. CHI TIẾT ..." ->
-    "Chi tiết ..."); main.tex puts \\appendix before them."""
+    """Phụ lục A/B: one header line, no blank line, the title kept in capitals as the owner set it on Open Prism
+    (12/12/2026: "PHỤ LỤC A. CHI TIẾT ..." -> "CHI TIẾT ..."); main.tex puts \\appendix before them."""
     md = md_path.read_text(encoding="utf-8")
     tex, notes = fix_tables(pandoc(comment_blocks(md)), reference)
+    tex = owner_layout(tex)
     m = APPENDIX_TITLE.search(tex)
     if not m:
         raise SystemExit(f"Error: {md_path.name} has no PHỤ LỤC title")
-    title = m.group(2).lower()
-    tex = tex[:m.start()] + "\\chapter{" + title[:1].upper() + title[1:] + "}" + tex[m.end():]
+    tex = tex[:m.start()] + "\\chapter{" + m.group(2) + "}" + tex[m.end():]
     head = f"% Phụ lục {m.group(1)}, chuyển từ {md_path.name} sang LaTeX; main.tex đặt \\appendix trước các phụ lục.\n"
     return head + tex.lstrip("\n"), notes
