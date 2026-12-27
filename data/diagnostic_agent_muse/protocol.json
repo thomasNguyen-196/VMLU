@@ -1,0 +1,341 @@
+{
+ "protocol_id": "vmlu-diagnostic-agent-muse",
+ "protocol_version": 1,
+ "change": "openspec/changes/diagnostic-agent-muse",
+ "purpose": "MC-119: the legal agent design (MC-116's arms plus MC-117's OMPS on MC-115's 646 items) and the reading agent design (MC-118 on Reading-400) with Muse Spark 1.3 Contributor through OpenCode Go chat completions, reasoning effort xhigh on every request, two draws; no step-by-step prompt; every run pauses at the first content-policy refusal (owner, 2026-11-29).",
+ "model": {
+  "profile_id": "muse-spark-1-3-contributor",
+  "model_id": "muse-spark-1.3-contributor",
+  "provider": "OpenCode Go",
+  "endpoint_host": "opencode.ai",
+  "endpoint_root": "https://opencode.ai/zen/go/v1",
+  "api_protocol": "openai-chat-completions",
+  "credential": "the OpenCode Go credential that run_router_labels.resolve_route finds for profile muse-spark-1-3-contributor (never written to a file)",
+  "session_header": "x-opencode-session",
+  "session": "one routing session per try of an agent attempt; one per direct attempt",
+  "extra_headers": {
+   "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+   "Referer": "https://opencode.ai/",
+   "Origin": "https://opencode.ai"
+  },
+  "reasoning_effort": "xhigh",
+  "temperature": 1.0,
+  "effort_basis": "the model list (2026-11-29) offers minimal, low, medium, high, xhigh; the provider's default is high (Responses echo). Harmless probes on chat completions: mean reasoning tokens low 547, high 610, xhigh 711; on Responses 443, 583, 828. The owner asked for the maximum.",
+  "contributor_tier": "OpenCode Go's model list says training: true and zdr: false for this model: the provider trains on inputs and outputs. Gold is never sent.",
+  "model_identity": "muse",
+  "expected_response_model": "muse-spark-1.3-contributor"
+ },
+ "draws": [
+  1,
+  2
+ ],
+ "parts": {
+  "legal": {
+   "arms": {
+    "M": [
+     "DSHF",
+     "OMPF",
+     "OMPS",
+     "B"
+    ],
+    "S": [
+     "DSHF",
+     "OMPF",
+     "OMPS",
+     "C"
+    ]
+   },
+   "mc116_protocol": "data/diagnostic_legal_agent_mimo/protocol.json",
+   "mc116_protocol_sha256": "8eaf86f5ac35bf342be139678b76769b31e42b866b837a735dba8be73e895dfb",
+   "mc116_manifest": "data/diagnostic_legal_agent_mimo/manifest_v1.json",
+   "mc116_manifest_sha256": "841929df5470aa6e88bf270f744614df6c43b1567b243548a0a93d4565464e7a",
+   "mc117_protocol": "data/diagnostic_legal_agent_omp_prompt/protocol.json",
+   "mc117_protocol_sha256": "cc03b7eecfd71662bde1369c35dbd76f05ec4e1285f212a96b2d78fa54e23e25",
+   "mc117_manifest": "data/diagnostic_legal_agent_omp_prompt/manifest_v1.json",
+   "mc117_manifest_sha256": "b4fef5462c506fdea6e93a307935304e05bb783e1e93cc3eb7ef13b9d31e3057",
+   "corpora": "MC-115's: Legal MC on corpus_v1, everything else on corpus_v2 (the folder hashes come from MC-116's protocol and manifest)",
+   "workdir": "/work/van-ban-phap-luat",
+   "budget_tokens": 700000000,
+   "budget_basis": "MiMo's real tokens per arm (MC-116 DSHF 70.7M, OMPF 103.6M, B 0.32M, C 0.44M; MC-117 MiMo OMPS 111.4M) times Muse's smoke tokens over MiMo's on the same smoke questions (DSHF 59,164/20,823 = 2.84; OMPF 86,540/91,066 = 0.95; OMPS 82,028/58,978 = 1.39; B 1,321/237 = 5.57; C 1,890/149 = 12.7): 461.7 million; x 1.5 = 692.5 million; rounded up 700,000,000. One smoke attempt per cell makes the ratios rough; the guard only stops a runaway run."
+  },
+  "reading": {
+   "arms": [
+    "DSHF",
+    "OMPF",
+    "OMPS",
+    "C",
+    "O"
+   ],
+   "mc118_protocol": "data/diagnostic_reading_agent/protocol.json",
+   "mc118_protocol_sha256": "984abc0642041f5e2b22f00efaed34bd767f90141cb3e3eec02d64b023978d29",
+   "mc118_manifest": "data/diagnostic_reading_agent/manifest_v1.json",
+   "mc118_manifest_sha256": "abaf2f9778fcd69599b78193cd59ae5b4da494174441c995367b6a411a048bd9",
+   "corpus": "MC-118's long-file corpus (folder hash from MC-118's protocol and manifest)",
+   "workdir": "/work/bai-viet",
+   "budget_tokens": 590000000,
+   "budget_basis": "MiMo's real tokens per arm in MC-118 (DSHF 54.6M, OMPF 77.3M, OMPS 72.8M, C 0.33M, O 0.40M) times Muse's smoke tokens over MiMo's on MC-118's four smoke questions (DSHF 241,350/53,895 = 4.48, dominated by one 14-request attempt; OMPF 1.01; OMPS 0.88; C 8.83; O 2.68): 391.0 million; x 1.5 = 586.5 million; rounded up 590,000,000."
+  }
+ },
+ "harnesses": {
+  "base": "MC-116's dsh and omp specifications (diagnostic_legal_agent_mimo.harness_protocols on MC-116's protocol, itself MC-112's and MC-113's protocols with MiMo's route), with only the model route replaced; the reading part also sets omp's --cwd to MC-118's work directory",
+  "dsh_profile": "data/diagnostic_agent_muse/dsh_profile_muse_v1.yml",
+  "dsh_profile_sha256": "ac8176aa129338344d3bb4ff57ac4e11e4dac9847c1f467cf02b040095ef3aee",
+  "dsh_profile_id": "diagnostic-agent-dsh-profile-muse-v1",
+  "omp_config": "data/diagnostic_agent_muse/omp_config_muse_v1.json",
+  "omp_config_sha256": "7f1eb6efb6dd3a8a27ca24c4924ecf1ab2e77c621c0515304e3a05b62064040a",
+  "omp_model_ref": "zengo/muse-spark-1.3-contributor",
+  "omps_prompt_file": "data/diagnostic_agent_muse/dsh_system_prompt_muse.txt",
+  "omps_prompt_sha256": "d59d77bb87c4260a3613d19ab58a4a25c65874da0979b99b22649b8f1625c46b",
+  "omps_prompt_basis": "dsh's system prompt for Muse, verbatim, captured from dsh's first request in the self-test (MC-117's construction)",
+  "pins": {
+   "dsh_system_sha256": "d59d77bb87c4260a3613d19ab58a4a25c65874da0979b99b22649b8f1625c46b",
+   "ompf_system_sha256": "682df12641e42d68532d467cb3c1fa9ebfbdccd73d68c77ab3d6a20849c6cef5",
+   "omps_system_sha256": "0cd5737f4ac29e8d629fc2d6e2e1e0b131c57074bece3c0d06c06a7735973587"
+  },
+  "pin_hashing": "omp's first system message is hashed kernel-blind (MC-118 amendment 4: its OS and Kernel lines read as the registered host's) from the start of this card",
+  "cap": 16000,
+  "context_window": 65024,
+  "pins_basis": "offline self-test capture 2026-11-29 (scripted server, both parts give the same three messages): dsh 453 chars (MiMo's text with the model id replaced), OMPF 8,655 chars, OMPS 1,130 chars; omp's two hashed kernel-blind. The smoke test must reproduce each pin (system_prompt_matches) before registration."
+ },
+ "relay": {
+  "what": "a loopback relay between MC-112's proxy (or the direct client) and OpenCode Go; every Muse request of this card passes it",
+  "adds": {
+   "reasoning_effort": "xhigh"
+  },
+  "refuses_fields": [
+   "reasoning_effort",
+   "reasoning",
+   "thinking"
+  ],
+  "refuses_while_paused": "HTTP 503 refused_paused, nothing forwarded",
+  "timeout_seconds": 660,
+  "log": "relay_log.jsonl in the run or smoke directory: time, session, status, outcome, error code, effort added; never prompt text"
+ },
+ "direct": {
+  "arms": [
+   "B",
+   "C",
+   "O"
+  ],
+  "api_protocol": "openai-chat-completions",
+  "stream": false,
+  "system_prompt": "Answer the user's question.",
+  "temperature": 1.0,
+  "reasoning_effort": "xhigh, added by the relay",
+  "max_completion_tokens": 16000,
+  "timeout_seconds": 600,
+  "sdk_retries": 0
+ },
+ "refusal_guard": {
+  "pause_file": "all_res/diagnostic_agent_muse/PAUSED.json",
+  "refusal": "a non-200 reply whose JSON error code or type contains content_policy, or whose message contains 'content management policy' or 'content policy'",
+  "also_pauses": "a 403 whose body names user_blocked",
+  "on_refusal": "the attempt is recorded refused (terminal, never re-sent); the pause file is written; every relay request after it is answered 503 refused_paused; the engine schedules nothing new; in-flight attempts end as halted (technical)",
+  "launch_gate": "no launch, resume or smoke test while the pause file exists",
+  "clearing": "only `--clear-pause` with a registered amendment whose pause_at equals the pause file's at; the file moves to all_res/diagnostic_agent_muse/pauses/"
+ },
+ "operational": {
+  "max_in_flight": 4,
+  "per_item_lock": "at most one attempt per item (dataset:item_id) in flight",
+  "stop_after_timeouts": 4,
+  "order": "the legal part first, then the reading part, never both at once",
+  "rate_limit": "an HTTP 429 halts the launch; its attempt is technical and --resume re-runs it after the limit resets",
+  "provider_errors": "MC-116's design §5, with a content-policy 400 pausing every run (refusal_guard)"
+ },
+ "smoke": {
+  "legal_questions": [
+   {
+    "file": "data/diagnostic_legal_agent/smoke_questions_v1.json",
+    "id": "smoke-2",
+    "corpus": "v1"
+   },
+   {
+    "file": "data/diagnostic_legal_agent_v2/smoke_questions_v2.json",
+    "id": "smoke-s2",
+    "corpus": "v2"
+   }
+  ],
+  "legal_arms": [
+   "DSHF",
+   "OMPF",
+   "OMPS",
+   "direct"
+  ],
+  "probes": "data/diagnostic_agent_muse/smoke_probes_v1.json",
+  "probes_sha256": "815defba7c60c890082078787c9f5e2765cd2e1aed0566ef265d3dfbab214141",
+  "probe_arms": [
+   "DSHF",
+   "OMPF"
+  ],
+  "reading_questions": "MC-118's smoke questions (data/diagnostic_reading_agent/smoke_questions_v1.json), all five arms",
+  "order": "one attempt at a time; legal questions, then probes, then reading questions; the first refusal stops the test",
+  "reports": [
+   {
+    "path": "all_res/diagnostic_agent_muse/smoke/20261129T165040Z/smoke_report.json",
+    "sha256": "595f757f4e27213cc2902825295061070032eac1181d4d9fb426132c2dbe5e13",
+    "note": "2026-11-29 (owner's go 'okay'): 34 of 34 complete, one at a time, no refusal, no pause; the relay forwarded 112 requests, all HTTP 200, every one with reasoning_effort xhigh added and none carrying a harness effort field; response model muse-spark-1.3-contributor on every request; every first system message matched its pin (dsh d59d77bb, OMPF 682df126, OMPS 0cd5737f, omp's kernel-blind); the three Penal Code probes (Articles 249, 304, 123) were answered from the statute in both harnesses; largest completion 4,492 tokens (cap 16,000); 828,979 reported tokens, 68% of prompt tokens cached, about USD 0.03"
+   }
+  ],
+  "effective_price": "on the smoke, about USD 0.041 per million reported tokens (cached 68%), so the projections above cost about USD 19 (legal) and USD 16 (reading); OpenCode Go's USD 60 monthly limit is shared with every model"
+ },
+ "reference": {
+  "legal_qwen": "MC-116 protocol's reference block (MC-111 to MC-115 score files, each read by its SHA-256)",
+  "mc116_scores": {
+   "card": "MC-116",
+   "model": "mimo",
+   "path": "all_res/diagnostic_legal_agent_mimo/run/mimo-v2-6-flash-legal-agent/scores.jsonl",
+   "sha256": "18c86a134779fa859247fee54e963052169360eaafdaccb011b7d98d27a05cab",
+   "arms": [
+    "DSHF",
+    "OMPF",
+    "B",
+    "C"
+   ]
+  },
+  "mc117_scores_qwen": {
+   "card": "MC-117",
+   "model": "qwen",
+   "path": "all_res/diagnostic_legal_agent_omp_prompt/run/qwen3-5-9b-65k-omps/scores.jsonl",
+   "sha256": "d557c9059fe5889c27825654c4063f186234c8b954130bbc399cd93ff30db5b6",
+   "arms": [
+    "OMPS"
+   ]
+  },
+  "mc117_scores_mimo": {
+   "card": "MC-117",
+   "model": "mimo",
+   "path": "all_res/diagnostic_legal_agent_omp_prompt/run/mimo-v2-6-flash-omps/scores.jsonl",
+   "sha256": "a5771ceb524549a03eb05b78e167bb87ae537017770a369be0eb7fa22b217c80",
+   "arms": [
+    "OMPS"
+   ]
+  },
+  "mc118_scores_qwen": {
+   "card": "MC-118",
+   "model": "qwen",
+   "path": "all_res/diagnostic_reading_agent/run/qwen3-5-9b-65k-reading-agent/scores.jsonl",
+   "sha256": "d80a623bdd3cdd6ccc51295e002647e94127cbcf7d5be6a4ccf4f17bd79943dc",
+   "arms": [
+    "DSHF",
+    "OMPF",
+    "OMPS",
+    "C",
+    "O"
+   ]
+  },
+  "mc118_scores_mimo": {
+   "card": "MC-118",
+   "model": "mimo",
+   "path": "all_res/diagnostic_reading_agent/run/mimo-v2-6-flash-reading-agent/scores.jsonl",
+   "sha256": "17f3becf9f41858801e5dd4491029be82bde0009ace29f5753e4fe27606b1aaf",
+   "arms": [
+    "DSHF",
+    "OMPF",
+    "OMPS",
+    "C",
+    "O"
+   ]
+  }
+ },
+ "scoring": {
+  "legal_multiple_choice": "MC-116's: the frozen MC extractor and scorer (score_vi_multimodel) on the agent's final text or B's response",
+  "legal_reading": "MC-116's: vi-reading-v3 token-F1",
+  "reading": "MC-118's: gold-token recall R (registered family) and vi-reading-v3 token-F1 (continuity family)",
+  "item_score": "mean over Muse's draws 1-2 in each arm",
+  "terminal_statuses_score": 0,
+  "refused": "a refused attempt is terminal; how refused and held-out items enter the analysis is decided by the owner's amendment before the analysis runs"
+ },
+ "analysis": {
+  "plan": "diagnostic-agent-muse",
+  "families": {
+   "legal_M": {
+    "metric": "correct",
+    "margin_points": 2.24,
+    "tests": {
+     "M1": [
+      "OMPF",
+      "DSHF"
+     ],
+     "M2": [
+      "DSHF",
+      "B"
+     ],
+     "M3": [
+      "OMPS",
+      "OMPF"
+     ]
+    }
+   },
+   "legal_S": {
+    "metric": "token_f1",
+    "margin_points": 0,
+    "tests": {
+     "S1": [
+      "OMPF",
+      "DSHF"
+     ],
+     "S2": [
+      "DSHF",
+      "C"
+     ],
+     "S3": [
+      "OMPS",
+      "OMPF"
+     ]
+    }
+   },
+   "reading_R": {
+    "metric": "token_recall",
+    "margin_points": 0,
+    "tests": {
+     "R1": [
+      "OMPF",
+      "DSHF"
+     ],
+     "R2": [
+      "DSHF",
+      "C"
+     ],
+     "R3": [
+      "OMPS",
+      "OMPF"
+     ]
+    }
+   },
+   "reading_F1": {
+    "metric": "token_f1",
+    "margin_points": 0,
+    "tests": {
+     "F1": [
+      "OMPF",
+      "DSHF"
+     ],
+     "F2": [
+      "DSHF",
+      "C"
+     ],
+     "F3": [
+      "OMPS",
+      "OMPF"
+     ]
+    }
+   }
+  },
+  "holm": "over the three tests of each family",
+  "statistics": {
+   "difference": "mean per-item difference in points",
+   "bootstrap": {
+    "resamples": 2000,
+    "seed": 7,
+    "level": 0.95
+   },
+   "sign_flip": {
+    "resamples": 20000,
+    "seed": 7,
+    "sides": 2
+   }
+  },
+  "reading_rule": "left better (worse) when it leads (trails) by more than the margin with a Holm-adjusted p below 0.05, otherwise no clear difference",
+  "beside": "Qwen's and MiMo's same comparisons on the same items (score files by SHA-256); per item, Muse's (OMPF - DSHF) and (OMPS - OMPF) minus each other model's, with bootstrap CIs; per arm outcomes, requests, tool calls, tokens (reasoning included), cap hits and the effort sent. After the registered analysis, exploratory only: MC-117's strict letter-only recount on Part M"
+ }
+}
