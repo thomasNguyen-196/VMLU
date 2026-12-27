@@ -56,7 +56,7 @@ itself.
   its header row when it has no caption.
 - A new table reuses the widths of an existing table whose headers match from the second column on.
 - Otherwise, or when `push --reset-widths <caption text>` names it, widths come from the printed width of the cells
-  (Times-Roman metrics at the table font, `\footnotesize` 10.91 pt, on the 453.5 pt text width): every header stays
+  (Times-Roman metrics at the table font, `\footnotesize` 10.91 pt, on the 439.4 pt text width): every header stays
   on one line and no word is cut, then the space left goes where it puts the most body cells on one line, and each
   column keeps pandoc's alignment. When the headers alone are wider than the line they are scaled down and wrap;
   keep the existing widths of such a table rather than resetting it.
@@ -66,11 +66,19 @@ itself.
   alt text, and the path changes from `hinh/<name>.svg` to `kltn/<name>.png` at the full line width.
 - The PNG files come from `kltn_draft/hinh/`. The chương 5 charts are drawn by `code_benchmark/plot_ch5_charts.py`.
 
+**Labels and references** (since 27/12/2026).
+- Headings take `{#sec:chN-slug}` or `{#subsec:chN-slug}` at the end of the line; captions take `{#tab:…}` or `{#fig:…}`
+  after the closing `*`, Hình 3.1 included. In a raw LaTeX table, write `\label{…}` right after `\caption{…}`.
+- Chapters are `ch:chuong1` … `ch:chuong5`, `ch:harness-learning` (Chương 6) and `ch:chuong7`.
+- A Phụ lục B formula takes ` {#eq:…}` after its closing `$$`; the typed `(B.1)` is then dropped and LaTeX numbers it.
+- The text cites all of them with `\ref{…}` (`Chương`, `mục`, `Phụ lục`, `Bảng`, `Hình`, `công thức`), never as a typed
+  number. This includes headings and table cells.
+
 **Special cases.**
 - Chương 2 is cut at `## Tài liệu tham khảo`, and the cut part becomes `tai_lieu_tham_khao.tex`. Each `[n]` entry
   becomes `\item[{[n]}]`, with DOIs and URLs in `\url{}` and commit hashes in `\nolinkurl{}`.
-- The ```` ```mermaid ```` block of chương 3 becomes the pre-drawn `kltn/hinh_3_1_quy_trinh.pdf` at width 0.55
+- The ```` ```mermaid ```` block of chương 3 becomes the pre-drawn `kltn/hinh_3_1_quy_trinh.pdf` at width 0.82
   (table `DRAWN`).
 - The appendices start with one header line and no blank line. Their titles stay in capitals, as the owner set
   them on Open Prism on 12/12/2026 (`PHỤ LỤC A. CHI TIẾT …` → `CHI TIẾT …`).
-- In appendix B, `$$ … \qquad (B.1)$$` becomes `equation*` with `\tag{B.1}`.
+- In appendix B, `$$ … \qquad (B.1)$$` without a label becomes `equation*` with `\tag{B.1}`; with one, `equation`.

@@ -57,13 +57,14 @@ def pandoc(md: str) -> str:
     out = subprocess.run([pandoc_path(), "-f", "markdown-auto_identifiers+lists_without_preceding_blankline",
                           "-t", "latex", "--wrap=none", "--columns=1", "--top-level-division=chapter", f"--lua-filter={FILTER}"],
                          input=md, capture_output=True, text=True, check=True)
-    return out.stdout
+    # Figures stay near their text and inside their section (owner's rule, 21/12/2026): allow "here" first.
+    return out.stdout.replace("\\begin{figure}\n", "\\begin{figure}[htbp]\n")
 
 
 def table_key(tex: str, m: re.Match) -> str:
     """The caption, or for a table without one its header row."""
     if m.group("text"):
-        return m.group("text")
+        return re.sub(r"\}?\\label\{[^}]*$", "", m.group("text"))  # a labelled caption keys like its plain text
     end = tex.index("\\midrule", m.end())
     head = re.sub(r"\\(begin|end)\{minipage\}(\[b\]\{\\linewidth\}\\raggedright)?|\\toprule\\noalign\{\}|\s+", " ",
                   tex[m.end():end])
@@ -75,10 +76,10 @@ def specs_by_caption(tex: str) -> dict[str, str]:
 
 
 # Column widths of a new table are computed from the printed width of its cells, in points. Page and font of the
-# thesis (hcmuitthesis.cls + pandoc-macros.tex): A4 with 3 cm and 2 cm margins, tables in \footnotesize (10.91 pt)
+# thesis (hcmuitthesis.cls + pandoc-macros.tex): A4 with 3.5 cm and 2 cm margins (UIT rule, 22/12/2026), tables in \footnotesize (10.91 pt)
 # with \tabcolsep 3 pt. Character widths are Times-Roman's (mathptmx), in 1/1000 em; a math minus measured 0.78 em
 # in the 01/12 PDF.
-TEXT_PT, FONT_PT, TABCOLSEP_PT, SLACK_PT, PROSE_PT = 453.5, 10.91, 3.0, 1.0, 190.0
+TEXT_PT, FONT_PT, TABCOLSEP_PT, SLACK_PT, PROSE_PT = 439.4, 10.91, 3.0, 1.0, 190.0
 _TIMES = dict(zip(
     " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
     [250, 333, 408, 500, 500, 833, 778, 180, 333, 333, 500, 564, 250, 333, 250, 278] + [500] * 10
@@ -220,7 +221,11 @@ def fix_tables(tex: str, reference: str | None) -> tuple[str, list[str]]:
 
 def owner_layout(tex: str) -> str:
     """Two layout habits of the owner's Open Prism edits (12/12/2026): a \\needspace line sits right above its
-    heading, and a heading's \\label{} goes on the next line."""
+    heading, and a heading's \\label{} goes on the next line. A heading that cites a \\ref loses pandoc's
+    \\texorpdfstring wrapper, whose bookmark text drops the number; hyperref resolves the \\ref in the bookmark itself."""
+    arg = r"(?:[^{}]|\{[^{}]*\})*"
+    tex = re.sub(r"^(\\(?:sub)*section\{)\\texorpdfstring\{(" + arg + r"\\ref\{[^{}]*\}" + arg + r")\}\{" + arg + r"\}\}",
+                 lambda m: m[1] + m[2] + "}", tex, flags=re.M)
     tex = re.sub(r"^(\\needspace\{[^}]*\})\n\n", r"\1\n", tex, flags=re.M)
     return re.sub(r"^(\\(?:sub)*section\{.*\})(\\label\{[^}]*\})$", r"\1\n\2", tex, flags=re.M)
 
@@ -240,8 +245,8 @@ def convert(md_path: Path, label: str, source_note: str, reference: str | None =
 
 REFS_HEADING = "## Tài liệu tham khảo"
 # Figures drawn outside the Markdown: a ```mermaid block followed by its "*Hình X.Y. ...*" line becomes this file.
-DRAWN = {"Hình 3.1": ("kltn/hinh_3_1_quy_trinh.pdf", "0.55")}
-MERMAID = re.compile(r"```mermaid\n(?P<src>.*?)```\n\n\*(?P<label>Hình \d+\.\d+)\. (?P<cap>[^*]+)\*", re.S)
+DRAWN = {"Hình 3.1": ("kltn/hinh_3_1_quy_trinh.pdf", "0.82")}
+MERMAID = re.compile(r"```mermaid\n(?P<src>.*?)```\n\n\*(?P<label>Hình \d+\.\d+)\. (?P<cap>[^*]+)\*(?: \{#(?P<id>[\w:-]+)\})?", re.S)
 
 
 def drawn_figures(md: str) -> tuple[str, list[str]]:
@@ -251,9 +256,10 @@ def drawn_figures(md: str) -> tuple[str, list[str]]:
         path, width = DRAWN[m.group("label")]
         sources.append(m.group("src"))
         cap = m.group("cap")
-        return ("```{=latex}\n\\begin{figure}\n\\centering\n"
+        lab = f"\\label{{{m.group('id')}}}" if m.group("id") else ""  # "{#fig:name}" after the caption, as in filter.lua
+        return ("```{=latex}\n\\begin{figure}[htbp]\n\\centering\n"
                 f"\\includegraphics[width={width}\\linewidth,height=\\textheight,keepaspectratio,alt={{{cap}}}]{{{path}}}\n"
-                f"\\caption{{{cap}}}\n\\end{{figure}}\n```")
+                f"\\caption{{{cap}}}{lab}\n\\end{{figure}}\n```")
     return MERMAID.sub(repl, md), sources
 
 
@@ -275,6 +281,7 @@ def references_tex(refs_md: str, md_name: str) -> str:
     lines = [f"% Danh mục tài liệu tham khảo, chuyển nguyên văn từ cuối {md_name}."]
     lines += [f"% {p}" for p in intro]
     lines += ["\\chapter*{Tài liệu tham khảo}", "\\addcontentsline{toc}{chapter}{Tài liệu tham khảo}",
+              "\\markboth{Tài liệu tham khảo}{Tài liệu tham khảo}",
               "% Căn lề trái: URL, DOI và số trang dài không làm giãn hay tràn dòng.", "\\begingroup", "\\raggedright",
               "\\begin{list}{}{\\setlength{\\labelwidth}{2.6em}\\setlength{\\leftmargin}{3.2em}"
               "\\setlength{\\labelsep}{0.6em}\\setlength{\\itemsep}{0.4em}}"]
@@ -285,7 +292,8 @@ def references_tex(refs_md: str, md_name: str) -> str:
         tex = re.sub(r"doi: ([^\s,]+?)(?=[.,]?(?:\s|$))", r"doi: \\url{\1}", tex)
         tex = re.sub(r"(?<![{/])(https?://[^\s}]+?)(?=[.,]?(?:\s|$))", r"\\url{\1}", tex)
         tex = re.sub(r"commit ([0-9a-f]{12,})", r"commit \\nolinkurl{\1}", tex)
-        lines.append(f"\\item[{{[{number}]}}] " + tex)
+        # \\hypertarget{ref:N}: Chương 6 (written on the server copy) links to the references by number
+        lines.append(f"\\item[{{[{number}]}}]\\hypertarget{{ref:{number}}}{{}} " + tex)
     lines += ["\\end{list}", "\\endgroup"]
     return "\n".join(lines) + "\n"
 
@@ -299,6 +307,8 @@ def convert_appendix(md_path: Path, reference: str | None = None) -> tuple[str, 
     md = md_path.read_text(encoding="utf-8")
     tex, notes = fix_tables(pandoc(comment_blocks(md)), reference)
     tex = owner_layout(tex)
+    # "Bổ sung cho mục X." stays with what follows, so a heading is never left with that line alone at a page end.
+    tex = re.sub(r"^(Bổ sung cho mục [^\n]*)\n\n", r"\1\n\n\\nopagebreak\n", tex, flags=re.M)
     m = APPENDIX_TITLE.search(tex)
     if not m:
         raise SystemExit(f"Error: {md_path.name} has no PHỤ LỤC title")

@@ -30,12 +30,20 @@ function Header(el)
   return el
 end
 
--- "*Bảng 5.1. Các card.*" -> ("Bảng", "Các card.") ; also "Hình".
+-- "*Bảng 5.1. Các card.*" -> ("Bảng", "Các card.") ; also "Hình". A trailing " {#tab:name}" after the caption
+-- (15/12/2026, for the labels Chương 6 cites) becomes the table's or figure's \label.
 local function caption_of(block, word)
-  if block.t ~= "Para" or #block.content ~= 1 or block.content[1].t ~= "Emph" then return nil end
+  if block.t ~= "Para" or not block.content[1] or block.content[1].t ~= "Emph" then return nil end
+  local id
+  if #block.content == 3 and block.content[2].t == "Space" and block.content[3].t == "Str" then
+    id = block.content[3].text:match("^{#([%w:%-]+)}$")
+    if not id then return nil end
+  elseif #block.content ~= 1 then
+    return nil
+  end
   local text = pandoc.utils.stringify(block.content[1])
   local rest = text:match("^" .. word .. " [%w]+%.%d+%.%s+(.*)$")
-  return rest
+  return rest, id
 end
 
 local function figure_image(fig)
@@ -57,15 +65,18 @@ function Blocks(blocks)
   while i <= #blocks do
     local b = blocks[i]
     local nxt = blocks[i + 1]
-    local tcap = caption_of(b, "Bảng")
+    local tcap, tid = caption_of(b, "Bảng")
     if tcap and nxt and nxt.t == "Table" then
       nxt.caption = {long = {pandoc.Plain(pandoc.Inlines(tcap))}}
+      if tid then nxt.identifier = tid end
       out:insert(nxt)
       i = i + 2
     elseif b.t == "Figure" then
       local img = figure_image(b)
-      local fcap = nxt and caption_of(nxt, "Hình")
+      local fcap, fid
+      if nxt then fcap, fid = caption_of(nxt, "Hình") end
       if img and fcap then
+        if fid then b.identifier = fid end
         img.src = img.src:gsub("^hinh/", "kltn/"):gsub("%.svg$", ".png")
         img.attributes["width"] = "100%"
         img.caption = pandoc.Inlines(fcap)
@@ -85,12 +96,16 @@ function Blocks(blocks)
   return out
 end
 
--- "$$ formula \qquad (B.1)$$" alone in a paragraph -> equation* with \tag{B.1} (Phụ lục B).
+-- "$$ formula \qquad (B.1)$$" alone in a paragraph -> equation* with \tag{B.1} (Phụ lục B). With " {#eq:name}" after
+-- it, the typed number is dropped: LaTeX numbers the equation and \ref{eq:name} cites it.
 function Para(el)
-  if #el.content == 1 and el.content[1].t == "Math" and el.content[1].mathtype == "DisplayMath" then
-    local text = el.content[1].text
-    local body, tag = text:match("^%s*(.-)%s*\\qquad%s*%(([%w]+%.%d+)%)%s*$")
-    if body then
+  local c = el.content
+  local id = #c == 3 and c[2].t == "Space" and c[3].t == "Str" and c[3].text:match("^{#(eq:[%w:%-]+)}$")
+  if (#c == 1 or id) and c[1].t == "Math" and c[1].mathtype == "DisplayMath" then
+    local body, tag = c[1].text:match("^%s*(.-)%s*\\qquad%s*%(([%w]+%.%d+)%)%s*$")
+    if body and id then
+      return pandoc.RawBlock("latex", "\\begin{equation}\\label{" .. id .. "}\n  " .. body .. "\n\\end{equation}")
+    elseif body then
       return pandoc.RawBlock("latex", "\\begin{equation*}\n  " .. body .. "\n  \\tag{" .. tag .. "}\n\\end{equation*}")
     end
   end
