@@ -329,30 +329,47 @@ def fig_mc118() -> Figure:
     return "hinh_5_8_mc118_kiem_dinh.svg", "Hình 5.9. Đọc hiểu phổ thông: các phép kiểm định theo ba thước đo", body + part, y
 
 
-def fig_scores() -> Figure:
-    """Mean score per model and arm, draws 1-2: the no-tool baseline (B or C) and the three agent arms.
-    Qwen: MC-111 to MC-114 and MC-117; MiMo: MC-116 and MC-117; reading: MC-118; Muse: MC-119."""
-    series = [("Hỏi thẳng (B hoặc C)", "#9aa3ad"), ("DSHF", BLUE), ("OMPF", ORANGE), ("OMPS", AQUA)]
+SCORE_SERIES = [("Hỏi thẳng (B hoặc C)", "#9aa3ad"), ("DSHF", BLUE), ("OMPF", ORANGE), ("OMPS", AQUA)]
+# Mean score per model and arm, draws 1-2: the no-tool baseline (B or C) and the three agent arms.
+# Qwen: MC-111 to MC-114 and MC-117; MiMo: MC-116 and MC-117; reading: MC-118; Muse: MC-119.
+SCORE_PANELS = {
+    "mc": ("Trắc nghiệm luật, 246 câu: độ chính xác, %",
+           [("Qwen3.5-9B", [72.4, 77.4, 68.5, 72.8]), ("MiMo-V2.6-Flash", [81.5, 85.6, 91.3, 88.4]),
+            ("Muse Spark 1.3", [90.0, 93.3, 92.3, 93.1])]),
+    "vibidlqa": ("ViBidLQA, 400 câu: token-F1",
+                 [("Qwen3.5-9B", [13.9, 32.6, 28.3, 34.1]), ("MiMo-V2.6-Flash", [24.8, 51.3, 58.6, 49.6]),
+                  ("Muse Spark 1.3", [41.6, 75.3, 73.3, 74.1])]),
+    "reading": ("Reading-400, 400 câu: gold-token recall R",
+                [("Qwen3.5-9B", [24.3, 49.4, 51.9, 54.6]), ("MiMo-V2.6-Flash", [32.1, 78.8, 78.3, 79.8]),
+                 ("Muse Spark 1.3", [33.1, 72.7, 73.1, 73.3])]),
+}
+
+
+def _score_figure(keys: tuple[str, ...]) -> tuple[list[str], float]:
     body: list[str] = []
     cx = 16
-    for name, color in series:
+    for name, color in SCORE_SERIES:
         body.append(f'<rect x="{cx}" y="10" width="11" height="11" rx="2" fill="{color}"/>')
         body.append(f'<text x="{cx + 16}" y="20" font-size="{FS_SMALL}" fill="{INK_2}">{escape(name)}</text>')
         cx += 16 + text_width(name, FS_SMALL) + 22
     one = lambda v: vn_number(v, 1)  # noqa: E731
-    panels = [("Trắc nghiệm luật, 246 câu: độ chính xác, %",
-               [("Qwen3.5-9B", [72.4, 77.4, 68.5, 72.8]), ("MiMo-V2.6-Flash", [81.5, 85.6, 91.3, 88.4]),
-                ("Muse Spark 1.3", [90.0, 93.3, 92.3, 93.1])]),
-              ("ViBidLQA, 400 câu: token-F1",
-               [("Qwen3.5-9B", [13.9, 32.6, 28.3, 34.1]), ("MiMo-V2.6-Flash", [24.8, 51.3, 58.6, 49.6]),
-                ("Muse Spark 1.3", [41.6, 75.3, 73.3, 74.1])]),
-              ("Đọc hiểu phổ thông, 400 câu: gold-token recall R",
-               [("Qwen3.5-9B", [24.3, 49.4, 51.9, 54.6]), ("MiMo-V2.6-Flash", [32.1, 78.8, 78.3, 79.8]),
-                ("Muse Spark 1.3", [33.1, 72.7, 73.1, 73.3])])]
     h = 190
-    for i, (title, groups) in enumerate(panels):
-        body += grouped_panel(title, groups, series, 16, 34 + i * (h + 8), WIDTH - 32, h, 100, one, bar_w=44)
-    return "hinh_5_1_diem_ba_mo_hinh.svg", "Hình 5.1. Điểm của ba mô hình theo nhánh", body, 34 + 3 * (h + 8)
+    for i, key in enumerate(keys):
+        title, groups = SCORE_PANELS[key]
+        body += grouped_panel(title, groups, SCORE_SERIES, 16, 34 + i * (h + 8), WIDTH - 32, h, 100, one, bar_w=44)
+    return body, 34 + len(keys) * (h + 8)
+
+
+def fig_scores() -> Figure:
+    """Chapter 5 legal set only (section 5.3); Reading-400 has its own figure in section 5.5."""
+    body, height = _score_figure(("mc", "vibidlqa"))
+    return "hinh_5_1_diem_ba_mo_hinh.svg", "Hình 5.1. Điểm của ba mô hình theo nhánh trên tập luật", body, height
+
+
+def fig_scores_reading() -> Figure:
+    body, height = _score_figure(("reading",))
+    return ("hinh_5_5_doc_hieu_diem_theo_nhanh.svg", "Hình 5.5. Reading-400: điểm của ba mô hình theo nhánh",
+            body, height)
 
 
 def fig_mc119() -> Figure:
@@ -362,14 +379,13 @@ def fig_mc119() -> Figure:
               Series("Muse Spark 1.3", AQUA, "diamond")]
     body, _ = legend(series, 16, 16)
     rows = [Row("Trắc nghiệm luật, độ chính xác", [(-8.94, (-14.0, -3.9)), (5.69, (2.8, 8.5)), (-1.02, (-2.85, 0.61))]),
-            Row("ViBidLQA, token-F1", [(-4.28, (-7.24, -1.27)), (7.36, (4.96, 9.71)), (-1.93, (-2.98, -0.83))]),
-            Row("Đọc hiểu phổ thông, R", [(2.43, (-1.12, 6.11)), (-0.47, (-2.18, 1.21)), (0.40, (-1.37, 2.08))])]
+            Row("ViBidLQA, token-F1", [(-4.28, (-7.24, -1.27)), (7.36, (4.96, 9.71)), (-1.93, (-2.98, -0.83))])]
     part, y = dot_panel("OMPF − DSHF theo mô hình", rows, series, (-16, 12), 26, label_w=228,
                         value_cols=["Qwen", "MiMo", "Muse"], unit="Chênh lệch, điểm")
-    return "hinh_5_9_mc119_ba_mo_hinh.svg", "Hình 5.2. omp − dsh của ba mô hình theo tập", body + part, y
+    return "hinh_5_9_mc119_ba_mo_hinh.svg", "Hình 5.2. omp − dsh của ba mô hình trên tập luật", body + part, y
 
 
-FIGURES = (fig_scores, fig_mc119, fig_stages, fig_decomposition, fig_flows, fig_mc_strict, fig_vibidlqa_metrics,
+FIGURES = (fig_scores, fig_scores_reading, fig_mc119, fig_stages, fig_decomposition, fig_flows, fig_mc_strict, fig_vibidlqa_metrics,
            fig_mc118, fig_mc115)
 
 

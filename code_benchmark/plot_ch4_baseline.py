@@ -2,6 +2,11 @@
 B against S on the wide phase, and before/after the self-repair loop. Stdlib SVG plus a 2x PNG, with the helpers
 of plot_ch5_charts.
 
+No reading cell of the two MiMo models is drawn (thesis decision of 2026-12-15): answering directly, MiMo bolds the
+answer and appends working or a list, so token-F1 scores many right answers low (on Vi-DROP 71 of MiMo-V2.6-Flash's
+95 answers under 0.5 still contain the gold answer, against 2 of Qwen's 74). Chapter 4 compares reading on Qwen and
+Muse Spark 1.3 only.
+
 The first two figures read the registered results published in web/data/vi-multimodel-main-results.json
 (MC-53 to MC-56) and web/data/benchmark-reports.json (MC-80 to MC-89) and fail if a cell is missing. The wide-phase
 and self-repair figures carry the numbers of the registered chapter-4 tables they replace (MC-90/91/92 wide report;
@@ -32,6 +37,9 @@ READING = (("vi-multimodel-v1-vi-squad-200", "Vi-SQuAD"), ("vi-multimodel-v1-vi-
 DIRECT_OMP = (("Qwen3.5-9B", "qwen-direct-mc83", "qwen-omp-full-tools-mc88", YELLOW),
               ("MiMo V2.6 Flash", "mimo26-direct-mc85", "mimo-omp-full-tools-mc89", pc.ORANGE),
               ("Muse Spark 1.3", "muse13-direct", "muse13-omp-full-tools-mc86-r2", pc.BLUE))
+# Models whose reading scores the direct-versus-omp figure leaves out: answer format, not content, drives their
+# token-F1. Hình 4.1 does draw them, because that format is the behaviour the baseline shows (owner, 22/12/2026).
+NO_READING = {"mimo-v2-6-flash", "mimo-v2-5", "MiMo V2.6 Flash"}
 DATASETS_DO = (("VMLU Valid", "accuracy", "VMLU valid"), ("VMLU Dev", "accuracy", "VMLU dev"),
                ("Legal NLI", "accuracy", "Legal NLI"), ("Vi-SQuAD", "token_f1", "Vi-SQuAD"),
                ("Vi-DROP", "token_f1", "Vi-DROP"), ("ViBidLQA Test", "token_f1", "ViBidLQA test"))
@@ -70,11 +78,35 @@ def fig_four_models() -> tuple[str, str, list[str], float]:
         body.append(f'<text x="{cx + 17}" y="21" font-size="{pc.FS_SMALL}" fill="{INK_2}">{name}</text>')
         cx += 17 + pc.text_width(name, pc.FS_SMALL) + 22
     h = 230
-    panels = (("Trắc nghiệm: độ chính xác, %", MC), ("Đọc hiểu: token-F1", READING))
-    for k, (title, datasets) in enumerate(panels):
-        groups = [(label, [scores[(pid, did)] for pid, _, _ in MODELS]) for did, label in datasets]
-        body += four_bar_panel(title, groups, series, 16, 38 + k * (h + 14), pc.WIDTH - 32, h)
+    panels = (("Trắc nghiệm: độ chính xác, %", MC, MODELS),
+              ("Đọc hiểu: token-F1", READING, MODELS))
+    for k, (title, datasets, models) in enumerate(panels):
+        groups = [(label, [scores[(pid, did)] for pid, _, _ in models]) for did, label in datasets]
+        body += four_bar_panel(title, groups, [(name, color) for _, name, color in models], 16, 38 + k * (h + 14),
+                               pc.WIDTH - 32, h)
     return ("hinh_4_1_bon_mo_hinh.svg", "Hình 4.1. Bốn mô hình trên sáu bộ dữ liệu tiếng Việt", body,
+            38 + 2 * (h + 14))
+
+
+COMPLIANCE = ROOT / "docs/research/format-compliance-main-v1-2026-12-22.json"
+
+
+def fig_compliance() -> tuple[str, str, list[str], float]:
+    """Share of answers in the format the prompt asked for (analyze_format_compliance.py, main-v1 baseline)."""
+    data = json.loads(COMPLIANCE.read_text(encoding="utf-8"))["profiles"]
+    body: list[str] = []
+    cx = 16
+    for _, name, color in MODELS:
+        body.append(f'<rect x="{cx}" y="10" width="12" height="12" rx="2" fill="{color}"/>')
+        body.append(f'<text x="{cx + 17}" y="21" font-size="{pc.FS_SMALL}" fill="{INK_2}">{name}</text>')
+        cx += 17 + pc.text_width(name, pc.FS_SMALL) + 22
+    h = 230
+    panels = (("Trắc nghiệm: chỉ ghi một chữ cái, % câu", MC), ("Đọc hiểu: một dòng, ngắn gọn, % câu", READING))
+    for k, (title, datasets) in enumerate(panels):
+        groups = [(label, [data[pid][did]["pct"] for pid, _, _ in MODELS]) for did, label in datasets]
+        body += four_bar_panel(title, groups, [(name, color) for _, name, color in MODELS], 16, 38 + k * (h + 14),
+                               pc.WIDTH - 32, h)
+    return ("hinh_4_2_tuan_thu_dinh_dang.svg", "Hình 4.2. Tỉ lệ câu trả lời đúng định dạng câu lệnh yêu cầu", body,
             38 + 2 * (h + 14))
 
 
@@ -107,7 +139,10 @@ def fig_direct_vs_omp() -> tuple[str, str, list[str], float]:
     rows = []
     for dataset, metric, label in DATASETS_DO:
         values = []
-        for _, direct, omp, _ in DIRECT_OMP:
+        for name, direct, omp, _ in DIRECT_OMP:
+            if metric == "token_f1" and name in NO_READING:
+                values.append(None)
+                continue
             d, o = scores.get((direct, dataset, metric)), scores.get((omp, dataset, metric))
             if d is None or o is None:
                 raise SystemExit(f"Error: missing {dataset} {metric} for {direct} or {omp}")
@@ -131,6 +166,9 @@ LOOP = (("Câu mới, 603 câu", (69.0, 76.3, 74.0, True), (76.3, 78.4, 78.8, Fa
         ("Vi-SQuAD", (89.7, 90.0, 89.8, False), (88.9, 91.3, 90.6, False)),
         ("Vi-DROP", (54.3, 69.7, 75.4, True), (54.0, 76.0, 77.6, True)),
         ("ViBidLQA test", (65.0, 69.7, 67.6, True), (72.9, 78.1, 76.6, True)))
+
+
+LOOP_READING = {"Vi-SQuAD", "Vi-DROP", "ViBidLQA test"}
 
 
 def fig_wide() -> tuple[str, str, list[str], float]:
@@ -211,13 +249,15 @@ def fig_loop() -> tuple[str, str, list[str], float]:
     series = [pc.Series("Hỏi thẳng, trước", pc.BLUE, "circle", False), pc.Series("Vòng tự sửa, sau", pc.BLUE, "circle"),
               pc.Series("CoT cho mọi câu", pc.ORANGE, "diamond")]
     body, _ = pc.legend(series, 16, 16)
-    part, y = loop_panel("Qwen3.5-9B", [(name, q) for name, q, _ in LOOP], 26)
+    familiar = [row for row in LOOP if row[0] != "Câu mới, 603 câu"]  # the 603 new items are reported in text (4.5.1)
+    part, y = loop_panel("Qwen3.5-9B", [(name, q) for name, q, _ in familiar], 26)
     body += part
-    part, y = loop_panel("MiMo V2.6 Flash", [(name, m) for name, _, m in LOOP], y)
+    part, y = loop_panel("MiMo V2.6 Flash, chỉ trắc nghiệm",
+                         [(name, m) for name, _, m in familiar if name not in LOOP_READING], y)
     body += part
     body.append(f'<text x="{(16 + 150 + pc.WIDTH - 16 - 118) / 2:.1f}" y="{y + 8}" font-size="{pc.FS_SMALL}" '
                 f'fill="{INK_2}" text-anchor="middle">Điểm: độ chính xác với trắc nghiệm, token-F1 với đọc hiểu</text>')
-    return "hinh_4_5_vong_tu_sua_truoc_sau.svg", "Hình 4.5. Trước và sau vòng tự sửa", body, y + 18
+    return "hinh_4_5_vong_tu_sua_truoc_sau.svg", "Hình 4.3. Trước và sau vòng tự sửa trên sáu bộ quen thuộc", body, y + 18
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -225,7 +265,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out-dir", type=Path, default=OUT_DIR)
     ap.add_argument("--no-png", action="store_true")
     args = ap.parse_args(argv)
-    for fn in (fig_four_models, fig_direct_vs_omp, fig_wide, fig_loop):
+    for fn in (fig_four_models, fig_compliance, fig_direct_vs_omp, fig_wide, fig_loop):
         name, title, body, height = fn()
         path = args.out_dir / name
         path.write_text(pc.svg(title, body, height), encoding="utf-8")

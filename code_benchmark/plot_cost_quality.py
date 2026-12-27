@@ -12,7 +12,6 @@ Run from the repo root:  .venv/bin/python -m code_benchmark.plot_cost_quality [-
 from __future__ import annotations
 
 import argparse
-import collections
 import csv
 import hashlib
 from html import escape
@@ -31,9 +30,6 @@ SOURCES = {
     "mc95": RES / "diagnostic_router_v3/heldout/qwen3-5-9b-65k-prospective/analysis/router_v3_report.json",
     "mc96": RES / "diagnostic_k2/heldout/qwen3-5-9b-65k-prospective/analysis/k2_report.json",
     "pareto": RES / "diagnostic_router_loop/pareto/loop_pareto_report.json",
-    "mc111_round1": RES / "diagnostic_legal_select/run/qwen3-5-9b-65k-prospective/round1/scores.jsonl",
-    "mc111_round2": RES / "diagnostic_legal_select/run/qwen3-5-9b-65k-prospective/round2/scores.jsonl",
-    "mc111_report": RES / "diagnostic_legal_select/run/qwen3-5-9b-65k-prospective/analysis/legal_select_report.json",
     "mc114": RES / "diagnostic_legal_agent_v2/run/qwen3-5-9b-65k-legal-agent-v2/analysis/legal_agent_v2_report.json",
 }
 
@@ -133,6 +129,8 @@ def loop_panels() -> list[Panel]:
     out = []
     for source, key, title, subtitle, card in sources:
         for model, model_name in models:
+            if model == "mimo" and key.endswith(":reading"):
+                continue  # MiMo's direct answers carry bold and working, so token-F1 understates them (2026-12-15)
             block = report[source]["pooled"][key.format(m=model)]
             metric = "Độ chính xác, %" if "Trắc" in title else "Token-F1"
             points = [Point(POLICY_NAMES[name][0], POLICY_NAMES[name][1], value["mean_tokens"], value["score"])
@@ -150,24 +148,8 @@ LOOP_PLACES = {
 
 
 def evidence_panels() -> list[Panel]:
-    cells: dict[str, dict[str, list[float]]] = collections.defaultdict(lambda: collections.defaultdict(list))
-    tokens: dict[str, list[float]] = collections.defaultdict(list)
-    for name in ("mc111_round1", "mc111_round2"):
-        for line in SOURCES[name].read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                row = json.loads(line)
-                arm = row["replicate_id"].split("-r")[0]
-                cells[arm][row["item_id"]].append(float(row.get("correct") or 0.0))
-                tokens[arm].append(float(row.get("total_tokens") or 0.0))
-    report = _json("mc111_report")
-    if round(_mean_items(cells["B"]), 2) != report["replication"]["this_run"]["pool_B"]:
-        raise SystemExit("Error: MC-111 scores do not reproduce the report's pool B")
-    pick_tokens = report["descriptive"]["mean_tokens"]["PICK"]["total"]
-    p111 = [Point("Hỏi thẳng", "fixed", statistics.fmean(tokens["B"]), _mean_items(cells["B"])),
-            Point("Kèm 2 điều truy xuất", "fixed", statistics.fmean(tokens["K"]), _mean_items(cells["K"])),
-            Point("Kèm 10 điều truy xuất", "fixed", statistics.fmean(tokens["K10"]), _mean_items(cells["K10"])),
-            Point("Tự chọn đoạn luật", "per_item", statistics.fmean(tokens["SEL"]) + pick_tokens,
-                  _mean_items(cells["SEL"]))]
+    """Chapter 5 only: agent arms against asking directly (Qwen, MC-114). The fixed-prompt evidence arms of
+    chapter 4 (BM25, self-selection, MC-111) are no longer drawn here."""
     mc114 = _json("mc114")
     beh_m, beh_s = mc114["behaviour"]["M"], mc114["behaviour"]["S"]
     against_b = mc114["part_M_description"]["against_B"]
@@ -179,7 +161,6 @@ def evidence_panels() -> list[Panel]:
              Point("Đoạn đúng, trần", "fixed", beh_s["O"]["mean_reported_tokens"], means["O"], oracle=True)] + [
         Point(arm, "agent", beh_s[arm]["mean_reported_tokens"], means[arm]) for arm in ("DSH", "DSHF", "OMPF")]
     return [
-        Panel("Legal MC, 134 câu", "trắc nghiệm luật, tự chọn đoạn luật", "Độ chính xác, %", "MC-111", p111),
         Panel("Luật VMLU, 112 câu mới", "trắc nghiệm luật, so sánh harness", "Độ chính xác, %", "MC-114", p114m,
               places={"Hỏi thẳng": (8, 24, "start")}),
         Panel("ViBidLQA, 400 câu không kèm đoạn văn", "so sánh harness trên ViBidLQA", "Token-F1", "MC-114", p114s,
@@ -421,11 +402,11 @@ def figure_svg(title: str, panels: list[Panel], columns: int, footnote: str) -> 
 FIGURES = (
     ("hinh_4_1_router_chat_luong_chi_phi.svg", "Hình 4.1. Chất lượng theo chi phí của các router đã đăng ký",
      router_panels, 2, "Các phép đo router đã đăng ký, lượt chính. Trần định tuyến trên câu mốc không có số token."),
-    ("hinh_4_2_vong_tu_sua_chat_luong_chi_phi.svg", "Hình 4.2. Hỏi bao nhiêu lần: điểm theo token của năm chính sách",
+    ("hinh_4_2_vong_tu_sua_chat_luong_chi_phi.svg", "Hình 4.5. Hỏi bao nhiêu lần: điểm theo token của năm chính sách",
      loop_panels, 2, "Phân tích thăm dò trên các lượt đã ghi. Ba vòng là chính sách đã đăng ký."),
     ("hinh_4_3_bang_chung_luat_chat_luong_chi_phi.svg",
-     "Hình 5.3. Bằng chứng pháp luật và agent: điểm theo token", evidence_panels, 2,
-     "Hai phép đo dùng các điều kiện đã đăng ký. Chi phí của tự chọn đoạn luật tính cả token của lượt chọn."),
+     "Hình 5.3. Agent và hỏi trực tiếp: điểm theo token", evidence_panels, 2,
+     "Qwen3.5-9B, các nhánh của phép so harness trên tập luật, theo điều kiện đã đăng ký."),
 )
 
 
