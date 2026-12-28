@@ -1,0 +1,203 @@
+{
+  "schema_version": 1,
+  "source": "MC-90 draw 1, semantic_review (AI-assisted, strict)",
+  "model": "Qwen3.5-9B",
+  "review_overall": {
+    "b": 70.1,
+    "s": 78.3
+  },
+  "datasets": {
+    "squad": {
+      "n": 188,
+      "reviewed_items": 66,
+      "b_meaning": {
+        "pct": 94.5,
+        "ci95": [
+          94.1,
+          94.8
+        ]
+      },
+      "s_meaning": {
+        "pct": 94.0,
+        "ci95": [
+          93.5,
+          94.6
+        ]
+      },
+      "s_minus_b_meaning": {
+        "pct": -0.4,
+        "ci95": [
+          -0.9,
+          0.0
+        ]
+      },
+      "rescued_meaning": {
+        "items": 4.2,
+        "ci95": [
+          3.3,
+          5.1
+        ]
+      },
+      "broken_meaning": {
+        "items": 5.0,
+        "ci95": [
+          5.0,
+          5.0
+        ]
+      },
+      "b_em": 78.7,
+      "s_em": 71.3,
+      "rescued_em": 18,
+      "broken_em": 32,
+      "w_lo_items": 6,
+      "w_lo_reviewed": 0,
+      "pooled_items": 6
+    },
+    "drop": {
+      "n": 188,
+      "reviewed_items": 94,
+      "b_meaning": {
+        "pct": 53.7,
+        "ci95": [
+          53.7,
+          53.7
+        ]
+      },
+      "s_meaning": {
+        "pct": 94.4,
+        "ci95": [
+          88.0,
+          100.7
+        ]
+      },
+      "s_minus_b_meaning": {
+        "pct": 40.6,
+        "ci95": [
+          34.3,
+          47.0
+        ]
+      },
+      "rescued_meaning": {
+        "items": 79.4,
+        "ci95": [
+          67.5,
+          91.3
+        ]
+      },
+      "broken_meaning": {
+        "items": 3.0,
+        "ci95": [
+          3.0,
+          3.0
+        ]
+      },
+      "b_em": 44.1,
+      "s_em": 63.8,
+      "rescued_em": 54,
+      "broken_em": 17,
+      "w_lo_items": 33,
+      "w_lo_reviewed": 5,
+      "pooled_items": 0
+    },
+    "bidlqa": {
+      "n": 591,
+      "reviewed_items": 208,
+      "b_meaning": {
+        "pct": 67.4,
+        "ci95": [
+          62.9,
+          71.9
+        ]
+      },
+      "s_meaning": {
+        "pct": 68.8,
+        "ci95": [
+          63.9,
+          73.7
+        ]
+      },
+      "s_minus_b_meaning": {
+        "pct": 1.4,
+        "ci95": [
+          -3.9,
+          6.7
+        ]
+      },
+      "rescued_meaning": {
+        "items": 65.0,
+        "ci95": [
+          42.7,
+          87.3
+        ]
+      },
+      "broken_meaning": {
+        "items": 56.8,
+        "ci95": [
+          38.3,
+          75.2
+        ]
+      },
+      "b_em": 24.7,
+      "s_em": 27.2,
+      "rescued_em": 64,
+      "broken_em": 49,
+      "w_lo_items": 128,
+      "w_lo_reviewed": 25,
+      "pooled_items": 0
+    },
+    "all": {
+      "n": 967,
+      "reviewed_items": 368,
+      "b_meaning": {
+        "pct": 70.0,
+        "ci95": [
+          67.2,
+          72.8
+        ]
+      },
+      "s_meaning": {
+        "pct": 78.7,
+        "ci95": [
+          75.4,
+          81.9
+        ]
+      },
+      "s_minus_b_meaning": {
+        "pct": 8.7,
+        "ci95": [
+          5.2,
+          12.1
+        ]
+      },
+      "rescued_meaning": {
+        "items": 148.6,
+        "ci95": [
+          123.3,
+          173.9
+        ]
+      },
+      "broken_meaning": {
+        "items": 64.8,
+        "ci95": [
+          46.3,
+          83.2
+        ]
+      },
+      "b_em": 39.0,
+      "s_em": 42.9,
+      "rescued_em": 136,
+      "broken_em": 98,
+      "w_lo_items": 167,
+      "w_lo_reviewed": 30,
+      "pooled_items": 0
+    }
+  },
+  "inputs_sha256": {
+    "scores.jsonl": "efdd024049e0e26d44e23dc9ff014032f3cfaa7e5517c500aef9d7c5a18a4a26",
+    "semantic_review/key.json": "400e919c1e979ebb3f62ddde541ab17c2fe58aead10ba860f9d82fabcfa57846",
+    "semantic_review/labels_A.jsonl": "568402ea9690cedf0f2a434d4860ab473988aadb20b08abb0bd013d9098058a5",
+    "semantic_review/labels_B.jsonl": "012be15657c9b2cb2dbbc63298884b3b3c48d70e555a5a6e39e425c53bbecb3f",
+    "semantic_review/adjudicated.jsonl": "f632bf1add05885d38769b1d80b9b11c35832afd2c573007b1af64cf3b22e3e2",
+    "semantic_review/report.json": "88f17f61df7326cb0db97aab1f941de237e564c83969353ca258e37a7bce8d13"
+  }
+}
