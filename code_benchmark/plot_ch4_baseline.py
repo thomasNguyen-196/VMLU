@@ -173,6 +173,8 @@ LOOP_READING = {"Vi-SQuAD", "Vi-DROP", "ViBidLQA test"}
 
 SEMANTIC = ROOT / "docs/research/semantic-accuracy-design-set-2026-12-27.json"
 SEMANTIC_KEYS = {"Vi-SQuAD": "squad", "Vi-DROP": "drop", "ViBidLQA": "bidlqa"}
+# ViBidLQA was read again together with the second direct draw; the figure shares that pass with the table of 4.3.
+REDRAW = ROOT / "docs/research/semantic-redraw-vibidlqa-2026-12-28/results.json"
 
 
 def swatches(items: tuple[tuple[str, str], ...], y: float) -> list[str]:
@@ -186,11 +188,19 @@ def swatches(items: tuple[tuple[str, str], ...], y: float) -> list[str]:
 
 def fig_wide() -> tuple[str, str, list[str], float]:
     """Qwen3.5-9B on the design set. Reading is drawn twice: by the automatic metric and by meaning
-    (analyze_semantic_by_dataset.py: an estimate from the reviewed answers of draw 1)."""
+    (an estimate from the reviewed answers of draw 1: analyze_semantic_by_dataset.py, and for ViBidLQA
+    review_semantic_redraw.py)."""
     data = json.loads(SEMANTIC.read_text(encoding="utf-8"))
     if data["model"] != "Qwen3.5-9B":
         raise SystemExit(f"Error: {SEMANTIC.name} is not about Qwen3.5-9B")
     meaning = {name: data["datasets"][key] for name, key in SEMANTIC_KEYS.items()}
+    again = json.loads(REDRAW.read_text(encoding="utf-8"))["strict"]
+    if again["population"] != meaning["ViBidLQA"]["n"]:
+        raise SystemExit(f"Error: {REDRAW.name} does not cover the ViBidLQA items of the design set")
+    share = 100 / again["population"]
+    meaning["ViBidLQA"] = {**meaning["ViBidLQA"], "b_meaning": {"pct": again["right_B1"]["items"] * share},
+                           "s_meaning": {"pct": again["right_S1"]["items"] * share},
+                           "rescued_meaning": again["fixed_cot"], "broken_meaning": again["broken_cot"]}
     series = (("Hỏi thẳng", pc.BLUE), ("CoT, suy luận từng bước", pc.ORANGE))
     body = [f'<text x="16" y="22" font-size="{pc.FS}" font-weight="600" fill="{INK}">'
             f'Mô hình: Qwen3.5-9B, tập thiết kế 1.239 câu</text>', *swatches(series, 34)]
