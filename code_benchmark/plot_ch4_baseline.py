@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 
 try:
@@ -169,6 +170,10 @@ LOOP = (("Câu mới, 603 câu", (69.0, 76.3, 74.0, True), (76.3, 78.4, 78.8, Fa
 
 
 LOOP_READING = {"Vi-SQuAD", "Vi-DROP", "ViBidLQA test"}
+# MC-104, 603 new items (thesis table A.6): (accuracy, mean tokens per item) of direct asking, the self-repair loop,
+# CoT for every item and a vote over three CoT answers.
+NEW_ITEMS = (("Qwen3.5-9B", ((69.0, 118), (76.3, 1334), (74.0, 1049), (76.5, 3135))),
+             ("MiMo V2.6 Flash", ((76.3, 423), (78.4, 1390), (78.8, 1137), (80.3, 3619))))
 
 
 SEMANTIC = ROOT / "docs/research/semantic-accuracy-design-set-2026-12-27.json"
@@ -285,11 +290,55 @@ def loop_panel(title: str, rows: list[tuple[str, tuple[float, float, float, bool
     return out, bottom + 24
 
 
+def fig_loop_new_items() -> tuple[str, str, list[str], float]:
+    """Accuracy against tokens on the 603 new items, one panel per model on shared axes. Marks as in fig_loop."""
+    for (name, points), row in zip(NEW_ITEMS, LOOP[0][1:], strict=True):
+        if tuple(score for score, _ in points[:3]) != row[:3]:
+            raise SystemExit(f"Error: {name}: scores on the new items differ from LOOP")
+    series = [pc.Series("Hỏi thẳng", pc.BLUE, "circle", False), pc.Series("Vòng tự sửa", pc.BLUE, "circle"),
+              pc.Series("CoT cho mọi câu", pc.ORANGE, "diamond"),
+              pc.Series("Bỏ phiếu ba lần CoT", pc.ORANGE, "diamond", False)]
+    body, _ = pc.legend(series, 16, 18)
+    top, bottom, (lo, hi), (x_lo, x_hi) = 66, 256, (68, 82), (80, 6000)
+    panel_w = (pc.WIDTH - 32 - 20) / 2
+    # label offsets: below the mark where the CoT point sits just above it, otherwise above
+    below = {("Qwen3.5-9B", 2), ("MiMo V2.6 Flash", 1)}
+    for k, (name, points) in enumerate(NEW_ITEMS):
+        x0 = 16 + k * (panel_w + 20)
+        left, right = x0 + 26, x0 + panel_w
+        sx = lambda v, a=left, b=right: a + math.log(v / x_lo) / math.log(x_hi / x_lo) * (b - a)  # noqa: E731
+        sy = lambda v: bottom - (v - lo) / (hi - lo) * (bottom - top)  # noqa: E731
+        body.append(f'<text x="{x0:.1f}" y="48" font-size="{pc.FS}" font-weight="600" fill="{INK}">'
+                    f'{name}: độ chính xác, %</text>')
+        for t in range(lo, hi + 1, 2):
+            body.append(f'<line x1="{left:.1f}" y1="{sy(t):.1f}" x2="{right:.1f}" y2="{sy(t):.1f}" '
+                        f'stroke="{pc.INK_3 if t == lo else pc.GRID}" stroke-width="1"/>')
+            if (t - lo) % 4 == 0:
+                body.append(f'<text x="{left - 6:.1f}" y="{sy(t) + 4.5:.1f}" font-size="{pc.FS_SMALL}" fill="{INK_2}" '
+                            f'text-anchor="end">{t}</text>')
+        for t in (100, 300, 1000, 3000):
+            body.append(f'<line x1="{sx(t):.1f}" y1="{bottom}" x2="{sx(t):.1f}" y2="{bottom + 4}" stroke="{pc.INK_3}"/>')
+            body.append(f'<text x="{sx(t):.1f}" y="{bottom + 18}" font-size="{pc.FS_SMALL}" fill="{INK_2}" '
+                        f'text-anchor="middle">{vn_number(t)}</text>')
+        (y0, t0), (y1, t1) = points[0], points[1]
+        body.append(f'<line x1="{sx(t0):.1f}" y1="{sy(y0):.1f}" x2="{sx(t1):.1f}" y2="{sy(y1):.1f}" stroke="{pc.BLUE}" '
+                    f'stroke-width="2"/>')
+        for i, ((score, tokens), s) in enumerate(zip(points, series, strict=True)):
+            x, y = sx(tokens), sy(score)
+            body.append(pc.marker(s.shape, x, y, s.color, s.filled))
+            dy = 20 if (name, i) in below else -11
+            body.append(f'<text x="{x:.1f}" y="{y + dy:.1f}" font-size="{pc.FS_SMALL}" fill="{INK}" text-anchor="middle" '
+                        f'paint-order="stroke" stroke="{pc.SURFACE}" stroke-width="3">{vn_number(score, 1)}</text>')
+    body.append(f'<text x="{pc.WIDTH / 2:.1f}" y="{bottom + 40}" font-size="{pc.FS_SMALL}" fill="{INK_2}" '
+                f'text-anchor="middle">Token trung bình mỗi câu, thang log</text>')
+    return "hinh_4_4_vong_tu_sua_cau_moi.svg", "Hình 4.4. Vòng tự sửa trên 603 câu mới: điểm và số token", body, bottom + 52
+
+
 def fig_loop() -> tuple[str, str, list[str], float]:
     series = [pc.Series("Hỏi thẳng, trước", pc.BLUE, "circle", False), pc.Series("Vòng tự sửa, sau", pc.BLUE, "circle"),
               pc.Series("CoT cho mọi câu", pc.ORANGE, "diamond")]
     body, _ = pc.legend(series, 16, 16)
-    familiar = [row for row in LOOP if row[0] != "Câu mới, 603 câu"]  # the 603 new items are reported in text (4.5.1)
+    familiar = [row for row in LOOP if row[0] != "Câu mới, 603 câu"]  # the 603 new items have their own figure
     part, y = loop_panel("Qwen3.5-9B", [(name, q) for name, q, _ in familiar], 26)
     body += part
     part, y = loop_panel("MiMo V2.6 Flash, chỉ trắc nghiệm",
@@ -297,7 +346,7 @@ def fig_loop() -> tuple[str, str, list[str], float]:
     body += part
     body.append(f'<text x="{(16 + 150 + pc.WIDTH - 16 - 118) / 2:.1f}" y="{y + 8}" font-size="{pc.FS_SMALL}" '
                 f'fill="{INK_2}" text-anchor="middle">Điểm: độ chính xác với trắc nghiệm, token-F1 với đọc hiểu</text>')
-    return "hinh_4_5_vong_tu_sua_truoc_sau.svg", "Hình 4.3. Trước và sau vòng tự sửa trên sáu bộ quen thuộc", body, y + 18
+    return "hinh_4_5_vong_tu_sua_truoc_sau.svg", "Hình 4.5. Trước và sau vòng tự sửa trên sáu bộ quen thuộc", body, y + 18
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -305,7 +354,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out-dir", type=Path, default=OUT_DIR)
     ap.add_argument("--no-png", action="store_true")
     args = ap.parse_args(argv)
-    for fn in (fig_four_models, fig_compliance, fig_direct_vs_omp, fig_wide, fig_loop):
+    for fn in (fig_four_models, fig_compliance, fig_direct_vs_omp, fig_wide, fig_loop_new_items, fig_loop):
         name, title, body, height = fn()
         path = args.out_dir / name
         path.write_text(pc.svg(title, body, height), encoding="utf-8")
