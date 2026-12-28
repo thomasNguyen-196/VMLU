@@ -111,7 +111,7 @@ def fig_compliance() -> tuple[str, str, list[str], float]:
 
 
 def four_bar_panel(title: str, groups: list[tuple[str, list[float]]], series: list[tuple[str, str]], x0: float,
-                   y0: float, w: float, h: float) -> list[str]:
+                   y0: float, w: float, h: float, digits: int = 0) -> list[str]:
     out = [f'<text x="{x0}" y="{y0 + 16}" font-size="{pc.FS}" font-weight="600" fill="{INK}">{title}</text>']
     top, bottom = y0 + 40, y0 + h - 24
     out.append(f'<line x1="{x0}" y1="{bottom}" x2="{x0 + w}" y2="{bottom}" stroke="#8a8984" stroke-width="1"/>')
@@ -127,7 +127,7 @@ def four_bar_panel(title: str, groups: list[tuple[str, list[float]]], series: li
             out.append(f'<path d="M{bx:.1f},{bottom} V{bottom - bh + 4:.1f} q0,-4 4,-4 H{bx + bar_w - 4:.1f} '
                        f'q4,0 4,4 V{bottom} Z" fill="{color}"/>')
             out.append(f'<text x="{bx + bar_w / 2:.1f}" y="{bottom - bh - 5:.1f}" font-size="{pc.FS_SMALL - 1.5}" '
-                       f'fill="{INK}" text-anchor="middle">{vn_number(v, 0)}</text>')
+                       f'fill="{INK}" text-anchor="middle">{vn_number(v, digits)}</text>')
     return out
 
 
@@ -171,44 +171,74 @@ LOOP = (("Câu mới, 603 câu", (69.0, 76.3, 74.0, True), (76.3, 78.4, 78.8, Fa
 LOOP_READING = {"Vi-SQuAD", "Vi-DROP", "ViBidLQA test"}
 
 
+SEMANTIC = ROOT / "docs/research/semantic-accuracy-design-set-2026-12-27.json"
+SEMANTIC_KEYS = {"Vi-SQuAD": "squad", "Vi-DROP": "drop", "ViBidLQA": "bidlqa"}
+
+
+def swatches(items: tuple[tuple[str, str], ...], y: float) -> list[str]:
+    out, cx = [], 16.0
+    for name, color in items:
+        out.append(f'<rect x="{cx:.1f}" y="{y}" width="12" height="12" rx="2" fill="{color}"/>')
+        out.append(f'<text x="{cx + 17:.1f}" y="{y + 11}" font-size="{pc.FS_SMALL}" fill="{INK_2}">{name}</text>')
+        cx += 17 + pc.text_width(name, pc.FS_SMALL) + 22
+    return out
+
+
 def fig_wide() -> tuple[str, str, list[str], float]:
-    series = [("Hỏi thẳng", pc.BLUE), ("CoT, suy luận từng bước", pc.ORANGE)]
-    body: list[str] = []
-    cx = 16
-    for name, color in series:
-        body.append(f'<rect x="{cx}" y="10" width="12" height="12" rx="2" fill="{color}"/>')
-        body.append(f'<text x="{cx + 17}" y="21" font-size="{pc.FS_SMALL}" fill="{INK_2}">{name}</text>')
-        cx += 17 + pc.text_width(name, pc.FS_SMALL) + 22
-    h = 230
-    groups = [(name, [b, s]) for name, b, s, _, _ in WIDE]
-    body += four_bar_panel("Điểm trung bình hai lượt", groups, series, 16, 34, pc.WIDTH - 32, h)
-    y0 = 34 + h + 18
-    body.append(f'<text x="16" y="{y0 + 16}" font-size="{pc.FS}" font-weight="600" fill="{INK}">'
+    """Qwen3.5-9B on the design set. Reading is drawn twice: by the automatic metric and by meaning
+    (analyze_semantic_by_dataset.py: an estimate from the reviewed answers of draw 1)."""
+    data = json.loads(SEMANTIC.read_text(encoding="utf-8"))
+    if data["model"] != "Qwen3.5-9B":
+        raise SystemExit(f"Error: {SEMANTIC.name} is not about Qwen3.5-9B")
+    meaning = {name: data["datasets"][key] for name, key in SEMANTIC_KEYS.items()}
+    series = (("Hỏi thẳng", pc.BLUE), ("CoT, suy luận từng bước", pc.ORANGE))
+    body = [f'<text x="16" y="22" font-size="{pc.FS}" font-weight="600" fill="{INK}">'
+            f'Mô hình: Qwen3.5-9B, tập thiết kế 1.239 câu</text>', *swatches(series, 34)]
+    full, h, y0 = pc.WIDTH - 32, 146, 54
+    mc = [(name, [b, s]) for name, b, s, _, _ in WIDE if name not in meaning]
+    reading = [(name, [b, s]) for name, b, s, _, _ in WIDE if name in meaning]
+    split = full * len(mc) / len(WIDE)
+    body += four_bar_panel("Trắc nghiệm: độ chính xác, %", mc, list(series), 16, y0, split - 14, h, 1)
+    body += four_bar_panel("Đọc hiểu: token-F1", reading, list(series), 16 + split + 14, y0,
+                           full - split - 14, h, 1)
+    y1 = y0 + h + 6
+    by_meaning = [(name, [meaning[name]["b_meaning"]["pct"], meaning[name]["s_meaning"]["pct"]]) for name, _ in reading]
+    body += four_bar_panel("Đọc hiểu: đúng theo nghĩa, %", by_meaning, list(series), 16 + split + 14, y1,
+                           full - split - 14, h, 1)
+    for k, line in enumerate(("Điểm theo nghĩa là ước", "tính từ các câu trả lời", "được duyệt ở lượt 1.", "Hai khung trên là trung", "bình hai lượt.")):
+        body.append(f'<text x="16" y="{y1 + 40 + 18 * k}" font-size="{pc.FS_SMALL}" fill="{INK_2}">{line}</text>')
+    y2 = y1 + h + 10
+    body.append(f'<text x="16" y="{y2 + 16}" font-size="{pc.FS}" font-weight="600" fill="{INK}">'
                 f'CoT so với hỏi thẳng ở lượt 1, số câu</text>')
-    parts = (("CoT sửa đúng", pc.AQUA), ("CoT làm sai", YELLOW))
-    cx = 16
-    for name, color in parts:
-        body.append(f'<rect x="{cx}" y="{y0 + 28}" width="12" height="12" rx="2" fill="{color}"/>')
-        body.append(f'<text x="{cx + 17}" y="{y0 + 39}" font-size="{pc.FS_SMALL}" fill="{INK_2}">{name}</text>')
-        cx += 17 + pc.text_width(name, pc.FS_SMALL) + 22
-    label_w, top, row_h = 110, y0 + 58, 30
-    mid = 16 + label_w + (pc.WIDTH - 32 - label_w) / 2
-    half = (pc.WIDTH - 32 - label_w) / 2 - 40
-    unit = half / 70
-    for i, (name, _, _, rescued, broke) in enumerate(WIDE):
+    body += swatches((("CoT sửa đúng", pc.AQUA), ("CoT làm sai", YELLOW)), y2 + 28)
+    rows: list[tuple[str, float, float, bool]] = []
+    for name, _, _, rescued, broke in WIDE:
+        if name not in meaning:
+            rows.append((name, rescued, broke, True))
+            continue
+        m = meaning[name]
+        if (m["rescued_em"], m["broken_em"]) != (rescued, broke):
+            raise SystemExit(f"Error: {name}: exact-match counts differ from the review's")
+        rows += [(f"{name}, theo EM", rescued, broke, True),
+                 (f"{name}, theo nghĩa", m["rescued_meaning"]["items"], m["broken_meaning"]["items"], False)]
+    label_w, top, row_h = 158, y2 + 50, 21
+    mid = 16 + label_w + (full - label_w) * 0.45
+    unit = min((mid - 16 - label_w - 34) / max(r[2] for r in rows), (16 + full - mid - 40) / max(r[1] for r in rows))
+    for i, (label, rescued, broke, exact) in enumerate(rows):
         y = top + i * row_h
-        body.append(f'<text x="16" y="{y + 15}" font-size="{pc.FS}" fill="{INK}">{name}</text>')
-        body.append(f'<rect x="{mid + 1:.1f}" y="{y + 2}" width="{rescued * unit:.1f}" height="18" rx="3" fill="{pc.AQUA}"/>')
-        body.append(f'<text x="{mid + rescued * unit + 6:.1f}" y="{y + 16}" font-size="{pc.FS_SMALL}" fill="{INK}">'
-                    f'{rescued}</text>')
-        body.append(f'<rect x="{mid - 1 - broke * unit:.1f}" y="{y + 2}" width="{broke * unit:.1f}" height="18" rx="3" '
+        about = "" if exact else "≈"
+        body.append(f'<text x="16" y="{y + 14}" font-size="{pc.FS_SMALL}" fill="{INK}">{label}</text>')
+        body.append(f'<rect x="{mid + 1:.1f}" y="{y + 2}" width="{rescued * unit:.1f}" height="15" rx="3" fill="{pc.AQUA}"/>')
+        body.append(f'<text x="{mid + rescued * unit + 6:.1f}" y="{y + 14}" font-size="{pc.FS_SMALL}" fill="{INK}">'
+                    f'{about}{rescued:.0f}</text>')
+        body.append(f'<rect x="{mid - 1 - broke * unit:.1f}" y="{y + 2}" width="{broke * unit:.1f}" height="15" rx="3" '
                     f'fill="{YELLOW}"/>')
-        body.append(f'<text x="{mid - broke * unit - 6:.1f}" y="{y + 16}" font-size="{pc.FS_SMALL}" fill="{INK}" '
-                    f'text-anchor="end">{broke}</text>')
-    bottom = top + len(WIDE) * row_h
-    body.append(f'<line x1="{mid:.1f}" y1="{top - 4}" x2="{mid:.1f}" y2="{bottom - 6}" stroke="{pc.INK_3}" '
+        body.append(f'<text x="{mid - broke * unit - 6:.1f}" y="{y + 14}" font-size="{pc.FS_SMALL}" fill="{INK}" '
+                    f'text-anchor="end">{about}{broke:.0f}</text>')
+    bottom = top + len(rows) * row_h
+    body.append(f'<line x1="{mid:.1f}" y1="{top - 4}" x2="{mid:.1f}" y2="{bottom - 4}" stroke="{pc.INK_3}" '
                 f'stroke-width="1.5"/>')
-    return "hinh_4_3_wide_b_va_s.svg", "Hình 4.3. Hỏi thẳng và CoT trên tập thiết kế", body, bottom + 8
+    return "hinh_4_3_wide_b_va_s.svg", "Hình 4.3. Qwen3.5-9B: hỏi thẳng và CoT trên tập thiết kế", body, bottom + 8
 
 
 def loop_panel(title: str, rows: list[tuple[str, tuple[float, float, float, bool]]], y0: float,
