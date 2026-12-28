@@ -1,0 +1,41 @@
+{
+ "status": "legal-oracle-full registered",
+ "card_ids": {
+  "legal-oracle-full": "MC-120"
+ },
+ "card_files": {
+  "legal-oracle-full": "docs/measurement_cards/MC-120-diagnostic-legal-oracle-full.md"
+ },
+ "registered_on": {
+  "legal-oracle-full": "2026-12-28"
+ },
+ "frozen": {
+  "legal_oracle_full_protocol_sha256": "27dd75aef298e84445375d21803be506f8ab20f8ec20b35805b5d71d3dd56cd6",
+  "campaign_protocol_sha256": "fe1b1b89d19a93d74dc4b364c64a3308f0c7b6601cf61e90a69533238d80e137",
+  "prompt_templates_sha256": "9bcada89b93a1e011f32379278dae1a8c829cecc2b1c2be4a5740a7ef7df9481",
+  "mc100_evidence_sha256": "367632d7243855d8818dac7d7d34207a2b718f0723d389a0204c296eda5275bb",
+  "evidence_sha256": "2325599fcaff1bdcc274bf2fa6d0167bd3403b31da640dce13bdaf971d144682",
+  "manifest_sha256": "a22146ec129098c455df3f3fea28721ae741e68b80b3f3118f95555a4624c391",
+  "mc101_scores_sha256": "1384e9ec3ce8136514f9012fced2772fe2241bb892ec6f7613a0f82b3e0aeb9e"
+ },
+ "analysis": {
+  "plan_id": "diagnostic-legal-oracle-full-v1",
+  "report_keys": [
+   "plan_id",
+   "card_id",
+   "manifest_sha256",
+   "evidence_sha256",
+   "mc100_evidence_sha256",
+   "scores_sha256",
+   "mc101_scores_sha256",
+   "support_counts",
+   "primary",
+   "reading_rule",
+   "strata",
+   "supports_gold",
+   "other_labels",
+   "against_bm25",
+   "descriptive"
+  ]
+ }
+}
