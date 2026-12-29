@@ -6,11 +6,13 @@ from __future__ import annotations
 
 import itertools
 import random
+import re
 import unittest
 
 from code_benchmark import diagnostic_prospective as dp
 from code_benchmark import diagnostic_self_loop as sl
 from code_benchmark import diagnostic_table_loop as tl
+from code_benchmark import plot_ch4_baseline as plot4
 from code_benchmark import vi_multimodel as v1
 
 HAS_MANIFESTS = all(tl.manifest_path(student).is_file() for student in tl.STUDENTS)
@@ -54,6 +56,26 @@ class TestConfig(unittest.TestCase):
         families = config["items"]["families"]
         self.assertEqual(sorted(families["multiple_choice"] + families["reading"]), sorted(config["items"]["datasets"]))
         self.assertEqual(sum(config["items"]["datasets"].values()), 2043)
+
+
+class TestThesisDiagram(unittest.TestCase):
+    def test_the_diagram_states_the_frozen_threshold(self) -> None:
+        config, _ = tl.load_config()
+        threshold = f"{config['loop']['multiple_choice']['threshold']:.2f}".replace(".", ",")
+        self.assertIn(f"xác suất từ {threshold} trở lên", "\n".join(plot4.fig_loop_steps()[2]))
+
+    def test_qwen_multiple_choice_is_asked_once_and_read_for_its_probability(self) -> None:
+        # The direct question is the probe itself: one call at temperature 0, not a question plus a second one.
+        body = "\n".join(plot4.fig_loop_steps()[2])
+        self.assertIn("Hỏi thẳng một lần ở temperature 0 và đọc xác suất", body)
+        self.assertNotIn("hỏi phụ", body)
+
+    def test_no_line_runs_into_the_next_question(self) -> None:
+        body = "\n".join(plot4.fig_loop_steps()[2])
+        tops = [float(m) for m in re.findall(r'polygon points="[\d.]+,([\d.]+)', body)]
+        turns = [float(m) for m in re.findall(r'polyline points="[\d.]+,[\d.]+ [\d.]+,([\d.]+) [\d.]+,[\d.]+ ', body)]
+        self.assertEqual((len(tops), len(turns)), (2, 2))
+        self.assertLess(turns[0], tops[1])
 
 
 @unittest.skipUnless(HAS_MANIFESTS, "needs the frozen table-loop manifests")

@@ -3060,3 +3060,17 @@ Use separate MC-85 artifacts and preserve older MiMo OMP/default-thinking condit
 | `workers / scheduler` | One `systemd-run --user` unit per part, legal first, never both at once; 12 lanes (4 shards × 3 lanes), at most 4 attempts in flight and at most one per item, breaker after 4 consecutive technical failures |
 | `details` | `docs/measurement_cards/MC-119-diagnostic-agent-muse.md` |
 | `outputs` | `all_res/diagnostic_agent_muse/run/{muse-spark-1-3-legal-agent,muse-spark-1-3-reading-agent}/`; no upload |
+
+## MC-120 — Qwen3.5-9B-65K (IEC) / Legal MC oracle test on the whole set / B and O (the governing provision) on the 134 wide Legal MC items
+
+| Field | Condition |
+| --- | --- |
+| `card_id` | `MC-120` |
+| `status` | Preregistered 2026-12-28 (+07), before benchmark-item requests of this card |
+| `scope` | The 134 Legal MC items of MC-101. Arms B (the frozen main-v1 MC prompt) and O (the item's governing provisions in the campaign evidence block, then the same prompt; 130 items), two fresh draws each: 528 attempts. MC-100's 56 items keep their frozen provisions and labels; for the 78 others, provisions located by six Claude agents as in MC-100 and extracted verbatim by code (SHA-256 `2325599f…`; labels are the agents', not reviewed). An item without a provision takes its B score in arm O. Primary test: O against B over the 134 items, whatever the support label. Descriptive: O's gain next to the gain of BM25 (arm K) in MC-101. Ceiling test |
+| `harness / tools` | Direct API, no harness, no tools; OpenAI Responses API, streaming |
+| `model / route` | As MC-100 and MC-101: Qwen3.5-9B-65K via the IEC internal gateway through the openvpn3 `member-shared-tcp` tunnel; self-reported `/home/llm/llama.cpp/models/Qwen3.5-9B-Q4_K_M.gguf` |
+| `sampling / limits` | Temperature 1.0 requested; effective value unverified; seed and reasoning field omitted; `max_output_tokens=4096`; 300 s timeout; no SDK retries; budget guard 5,000,000 reported tokens for this run (expected under 0.5 million) |
+| `workers / scheduler` | Engine of 12 lanes (4 shards x 3 lanes) with at most 4 simultaneous requests and a breaker after 4 consecutive network failures, as MC-91 to MC-101 |
+| `details` | `docs/measurement_cards/MC-120-diagnostic-legal-oracle-full.md` |
+| `outputs` | `all_res/diagnostic_legal_oracle_full/run/qwen3-5-9b-65k-prospective/`; no upload |

@@ -30,6 +30,7 @@ SOURCES = {
     "mc95": RES / "diagnostic_router_v3/heldout/qwen3-5-9b-65k-prospective/analysis/router_v3_report.json",
     "mc96": RES / "diagnostic_k2/heldout/qwen3-5-9b-65k-prospective/analysis/k2_report.json",
     "pareto": RES / "diagnostic_router_loop/pareto/loop_pareto_report.json",
+    "legal_meaning": ROOT / "docs/research/agent-regrade-opus-5-6-2026-12-29/results.json",
     "mc114": RES / "diagnostic_legal_agent_v2/run/qwen3-5-9b-65k-legal-agent-v2/analysis/legal_agent_v2_report.json",
 }
 
@@ -156,15 +157,15 @@ def evidence_panels() -> list[Panel]:
     m_score = {"B": against_b["DSH"]["B"], **{arm: against_b[arm][arm] for arm in ("DSH", "DSHF", "OMPF")}}
     p114m = [Point("Hỏi thẳng", "fixed", beh_m["B"]["mean_reported_tokens"], m_score["B"])] + [
         Point(arm, "agent", beh_m[arm]["mean_reported_tokens"], m_score[arm]) for arm in ("DSH", "DSHF", "OMPF")]
-    means = mc114["part_S_description"]["means"]
-    p114s = [Point("Hỏi thẳng", "fixed", beh_s["C"]["mean_reported_tokens"], means["C"]),
-             Point("Đoạn đúng, trần", "fixed", beh_s["O"]["mean_reported_tokens"], means["O"], oracle=True)] + [
-        Point(arm, "agent", beh_s[arm]["mean_reported_tokens"], means[arm]) for arm in ("DSH", "DSHF", "OMPF")]
+    # ViBidLQA by meaning (owner, 2026-12-29); the optional-lookup arm and the gold-passage arm have no such labels
+    meaning = {arm: cell["points"] for arm, cell in _json("legal_meaning")["legal"]["opus_5_6"]["arms"]["qwen"].items()}
+    p114s = [Point("Hỏi thẳng", "fixed", beh_s["C"]["mean_reported_tokens"], meaning["C"])] + [
+        Point(arm, "agent", beh_s[arm]["mean_reported_tokens"], meaning[arm]) for arm in ("DSHF", "OMPF")]
     return [
         Panel("Luật VMLU, 112 câu mới", "trắc nghiệm luật, so sánh harness", "Độ chính xác, %", "MC-114", p114m,
               places={"Hỏi thẳng": (8, 24, "start")}),
-        Panel("ViBidLQA, 400 câu không kèm đoạn văn", "so sánh harness trên ViBidLQA", "Token-F1", "MC-114", p114s,
-              places={"Hỏi thẳng": (-6, 26, "start")}),
+        Panel("ViBidLQA, 400 câu không kèm đoạn văn", "so sánh harness trên ViBidLQA", "Đúng theo nghĩa, %", "MC-114", p114s,
+              places={"Hỏi thẳng": (10, -8, "start")}),
     ]
 
 
@@ -224,7 +225,7 @@ def panel_svg(panel: Panel, x0: float, y0: float, x_range: tuple[float, float]) 
     lo_x, hi_x = (math.log10(v) for v in x_range)
     values = [p.score for p in panel.points] + ([panel.reference[0]] if panel.reference else [])
     step = nice_step(max(values) - min(values) or 1.0)
-    lo_y = math.floor((min(values) - 0.15 * step) / step) * step
+    lo_y = max(math.floor((min(values) - 0.15 * step) / step) * step, 0.0)  # a share has no values below 0
     hi_y = math.ceil((max(values) + 0.15 * step) / step) * step
 
     def sx(tokens: float) -> float:

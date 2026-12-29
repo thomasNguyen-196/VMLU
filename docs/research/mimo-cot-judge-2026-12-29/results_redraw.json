@@ -1,0 +1,455 @@
+{
+ "status": "exploratory, not registered; AI judge, no human labels",
+ "plan_sha256": "b7aabfb744336f09291760f9c50cac906dc5285330489c5454c45048c80cfccb",
+ "judge": "Claude Opus 5.6, 2026-12-29",
+ "new_units": 118,
+ "repeats": {
+  "units": 62,
+  "strict_agreement": 1.0,
+  "first_only_correct": 0,
+  "now_only_correct": 0,
+  "labels_usable": true
+ },
+ "strict": {
+  "population": 591,
+  "reviewed_items": 305,
+  "raw_broken_cot": 22,
+  "raw_broken_reask": 16,
+  "broken_cot": {
+   "items": 37.69,
+   "ci95": [
+    19.18,
+    56.2
+   ],
+   "ci95_sampling_only": [
+    23.47,
+    51.9
+   ]
+  },
+  "broken_reask": {
+   "items": 31.69,
+   "ci95": [
+    13.72,
+    49.66
+   ],
+   "ci95_sampling_only": [
+    17.47,
+    45.9
+   ]
+  },
+  "broken_cot_minus_reask": {
+   "items": 6.0,
+   "ci95": [
+    -17.52,
+    29.52
+   ],
+   "ci95_sampling_only": [
+    -13.19,
+    25.19
+   ]
+  },
+  "fixed_cot": {
+   "items": 70.12,
+   "ci95": [
+    41.8,
+    98.44
+   ],
+   "ci95_sampling_only": [
+    46.36,
+    93.87
+   ]
+  },
+  "fixed_reask": {
+   "items": 48.66,
+   "ci95": [
+    23.97,
+    73.35
+   ],
+   "ci95_sampling_only": [
+    27.33,
+    69.99
+   ]
+  },
+  "fixed_cot_minus_reask": {
+   "items": 21.46,
+   "ci95": [
+    -3.52,
+    46.43
+   ],
+   "ci95_sampling_only": [
+    -0.37,
+    43.29
+   ]
+  },
+  "right_B1": {
+   "items": 409.15,
+   "ci95": [
+    366.29,
+    452.0
+   ],
+   "ci95_sampling_only": [
+    383.52,
+    434.77
+   ]
+  },
+  "right_S1": {
+   "items": 441.58,
+   "ci95": [
+    400.43,
+    482.72
+   ],
+   "ci95_sampling_only": [
+    415.11,
+    468.05
+   ]
+  },
+  "right_B2": {
+   "items": 426.12,
+   "ci95": [
+    384.33,
+    467.91
+   ],
+   "ci95_sampling_only": [
+    397.88,
+    454.36
+   ]
+  },
+  "right_S1_minus_B1": {
+   "items": 32.43,
+   "ci95": [
+    -1.62,
+    66.48
+   ],
+   "ci95_sampling_only": [
+    3.52,
+    61.34
+   ]
+  },
+  "right_S1_minus_B2": {
+   "items": 15.46,
+   "ci95": [
+    -18.89,
+    49.8
+   ],
+   "ci95_sampling_only": [
+    -13.61,
+    44.52
+   ]
+  }
+ },
+ "partial_counted_right": {
+  "population": 591,
+  "reviewed_items": 305,
+  "raw_broken_cot": 18,
+  "raw_broken_reask": 9,
+  "broken_cot": {
+   "items": 39.31,
+   "ci95": [
+    17.91,
+    60.72
+   ],
+   "ci95_sampling_only": [
+    21.25,
+    57.37
+   ]
+  },
+  "broken_reask": {
+   "items": 14.23,
+   "ci95": [
+    3.06,
+    25.4
+   ],
+   "ci95_sampling_only": [
+    5.77,
+    22.69
+   ]
+  },
+  "broken_cot_minus_reask": {
+   "items": 25.08,
+   "ci95": [
+    1.38,
+    48.78
+   ],
+   "ci95_sampling_only": [
+    4.88,
+    45.29
+   ]
+  },
+  "fixed_cot": {
+   "items": 50.67,
+   "ci95": [
+    24.23,
+    77.11
+   ],
+   "ci95_sampling_only": [
+    28.12,
+    73.22
+   ]
+  },
+  "fixed_reask": {
+   "items": 25.08,
+   "ci95": [
+    6.36,
+    43.8
+   ],
+   "ci95_sampling_only": [
+    8.93,
+    41.24
+   ]
+  },
+  "fixed_cot_minus_reask": {
+   "items": 25.59,
+   "ci95": [
+    5.81,
+    45.37
+   ],
+   "ci95_sampling_only": [
+    8.43,
+    42.75
+   ]
+  },
+  "right_B1": {
+   "items": 484.01,
+   "ci95": [
+    445.96,
+    522.05
+   ],
+   "ci95_sampling_only": [
+    458.37,
+    509.64
+   ]
+  },
+  "right_S1": {
+   "items": 495.37,
+   "ci95": [
+    459.66,
+    531.08
+   ],
+   "ci95_sampling_only": [
+    468.95,
+    521.78
+   ]
+  },
+  "right_B2": {
+   "items": 494.86,
+   "ci95": [
+    458.77,
+    530.95
+   ],
+   "ci95_sampling_only": [
+    469.19,
+    520.53
+   ]
+  }
+ },
+ "asks_number": {
+  "population": 77,
+  "reviewed_items": 57,
+  "raw_broken_cot": 10,
+  "raw_broken_reask": 4,
+  "broken_cot": {
+   "items": 12.58,
+   "ci95": [
+    3.76,
+    21.4
+   ],
+   "ci95_sampling_only": [
+    6.57,
+    18.59
+   ]
+  },
+  "broken_reask": {
+   "items": 3.99,
+   "ci95": [
+    -0.01,
+    7.99
+   ],
+   "ci95_sampling_only": [
+    3.99,
+    3.99
+   ]
+  },
+  "broken_cot_minus_reask": {
+   "items": 8.59,
+   "ci95": [
+    -0.33,
+    17.51
+   ],
+   "ci95_sampling_only": [
+    2.58,
+    14.6
+   ]
+  },
+  "fixed_cot": {
+   "items": 2.99,
+   "ci95": [
+    -0.37,
+    6.35
+   ],
+   "ci95_sampling_only": [
+    2.99,
+    2.99
+   ]
+  },
+  "fixed_reask": {
+   "items": 1.99,
+   "ci95": [
+    -0.81,
+    4.8
+   ],
+   "ci95_sampling_only": [
+    1.99,
+    1.99
+   ]
+  },
+  "fixed_cot_minus_reask": {
+   "items": 1.0,
+   "ci95": [
+    -0.93,
+    2.93
+   ],
+   "ci95_sampling_only": [
+    1.0,
+    1.0
+   ]
+  },
+  "right_B1": {
+   "items": 58.69,
+   "ci95": [
+    44.69,
+    72.69
+   ],
+   "ci95_sampling_only": [
+    58.69,
+    58.69
+   ]
+  },
+  "right_S1": {
+   "items": 49.1,
+   "ci95": [
+    35.25,
+    62.95
+   ],
+   "ci95_sampling_only": [
+    43.09,
+    55.11
+   ]
+  },
+  "right_B2": {
+   "items": 56.69,
+   "ci95": [
+    42.86,
+    70.53
+   ],
+   "ci95_sampling_only": [
+    56.69,
+    56.69
+   ]
+  }
+ },
+ "other_questions": {
+  "population": 514,
+  "reviewed_items": 248,
+  "raw_broken_cot": 12,
+  "raw_broken_reask": 12,
+  "broken_cot": {
+   "items": 25.08,
+   "ci95": [
+    8.82,
+    41.34
+   ],
+   "ci95_sampling_only": [
+    12.02,
+    38.14
+   ]
+  },
+  "broken_reask": {
+   "items": 27.7,
+   "ci95": [
+    10.09,
+    45.3
+   ],
+   "ci95_sampling_only": [
+    13.5,
+    41.89
+   ]
+  },
+  "broken_cot_minus_reask": {
+   "items": -2.62,
+   "ci95": [
+    -24.9,
+    19.67
+   ],
+   "ci95_sampling_only": [
+    -20.82,
+    15.59
+   ]
+  },
+  "fixed_cot": {
+   "items": 67.14,
+   "ci95": [
+    39.21,
+    95.08
+   ],
+   "ci95_sampling_only": [
+    43.5,
+    90.79
+   ]
+  },
+  "fixed_reask": {
+   "items": 46.68,
+   "ci95": [
+    22.28,
+    71.08
+   ],
+   "ci95_sampling_only": [
+    25.43,
+    67.92
+   ]
+  },
+  "fixed_cot_minus_reask": {
+   "items": 20.47,
+   "ci95": [
+    -4.45,
+    45.38
+   ],
+   "ci95_sampling_only": [
+    -1.41,
+    42.34
+   ]
+  },
+  "right_B1": {
+   "items": 350.44,
+   "ci95": [
+    309.99,
+    390.89
+   ],
+   "ci95_sampling_only": [
+    324.96,
+    375.93
+   ]
+  },
+  "right_S1": {
+   "items": 392.5,
+   "ci95": [
+    354.11,
+    430.9
+   ],
+   "ci95_sampling_only": [
+    366.85,
+    418.16
+   ]
+  },
+  "right_B2": {
+   "items": 369.42,
+   "ci95": [
+    329.89,
+    408.96
+   ],
+   "ci95_sampling_only": [
+    341.51,
+    397.34
+   ]
+  }
+ }
+}

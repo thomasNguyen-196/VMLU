@@ -1,5 +1,7 @@
 # MC-119, exploratory: a blind judge on Muse's agent answers (results)
 
+> **Graded again on 2026-12-29.** Claude Opus 5.6 re-read these 4,800 Muse answers; its labels replace the Opus 5.5 labels below. See `../agent-regrade-opus-5-6-2026-12-29/results.md`.
+
 Plan: `plan.md` (sha256 `6d187253…`), hashed before any answer was judged. Exploratory, not part of MC-119's registration; MC-119's registered reports (`93302d20…` legal, `ec945009…` reading) stand.
 
 Reports:

@@ -1,11 +1,10 @@
 """Figures for thesis chapter 4: four models on six Vietnamese datasets, direct API against omp with full tools,
-B against S on the wide phase, and before/after the self-repair loop. Stdlib SVG plus a 2x PNG, with the helpers
-of plot_ch5_charts.
+B against S on the wide phase, the steps of the self-repair loop (figure 3.2), and before/after it. Stdlib SVG plus a
+2x PNG, with the helpers of plot_ch5_charts.
 
-No reading cell of the two MiMo models is drawn (thesis decision of 2026-12-15): answering directly, MiMo bolds the
-answer and appends working or a list, so token-F1 scores many right answers low (on Vi-DROP 71 of MiMo-V2.6-Flash's
-95 answers under 0.5 still contain the gold answer, against 2 of Qwen's 74). Chapter 4 compares reading on Qwen and
-Muse Spark 1.3 only.
+Reading is drawn by meaning, never by tokens (owner, 2026-12-29): docs/research/reading-by-meaning-2026-12-29, the share
+of answers Claude Opus 5.6 judged right against the reference. Only fig_direct_vs_omp, which the thesis no longer uses,
+still draws token-F1.
 
 The first two figures read the registered results published in web/data/vi-multimodel-main-results.json
 (MC-53 to MC-56) and web/data/benchmark-reports.json (MC-80 to MC-89) and fail if a cell is missing. The wide-phase
@@ -18,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 
 try:
@@ -37,20 +37,37 @@ READING = (("vi-multimodel-v1-vi-squad-200", "Vi-SQuAD"), ("vi-multimodel-v1-vi-
 DIRECT_OMP = (("Qwen3.5-9B", "qwen-direct-mc83", "qwen-omp-full-tools-mc88", YELLOW),
               ("MiMo V2.6 Flash", "mimo26-direct-mc85", "mimo-omp-full-tools-mc89", pc.ORANGE),
               ("Muse Spark 1.3", "muse13-direct", "muse13-omp-full-tools-mc86-r2", pc.BLUE))
-# Models whose reading scores the direct-versus-omp figure leaves out: answer format, not content, drives their
-# token-F1. Hình 4.1 does draw them, because that format is the behaviour the baseline shows (owner, 22/12/2026).
+# Models whose reading scores the direct-versus-omp figure leaves out: answer format, not content, drives their token-F1.
 NO_READING = {"mimo-v2-6-flash", "mimo-v2-5", "MiMo V2.6 Flash"}
 DATASETS_DO = (("VMLU Valid", "accuracy", "VMLU valid"), ("VMLU Dev", "accuracy", "VMLU dev"),
                ("Legal NLI", "accuracy", "Legal NLI"), ("Vi-SQuAD", "token_f1", "Vi-SQuAD"),
                ("Vi-DROP", "token_f1", "Vi-DROP"), ("ViBidLQA Test", "token_f1", "ViBidLQA test"))
 
 
+MEANING = ROOT / "docs/research/reading-by-meaning-2026-12-29"
+SETS = (("squad", "Vi-SQuAD", 200), ("drop", "Vi-DROP", 200), ("bidlqa", "ViBidLQA", 603))
+JUDGED_AS = {"muse-spark-1-3-contributor": "muse", "mimo-v2-6-flash": "mimo", "mimo-v2-5": "mimo25", "qwen3-5-9b-65k": "qwen"}
+
+
+def by_meaning(name: str = "results.json") -> dict:
+    return json.loads((MEANING / name).read_text(encoding="utf-8"))
+
+
+def share(points: float, n: int) -> float:
+    """The unrounded share behind a published two-decimal value of n answers, so that one decimal rounds correctly."""
+    return 100 * round(points * n / 100) / n
+
+
 def main_scores() -> dict[tuple[str, str], float]:
     data = json.loads((ROOT / "web/data/vi-multimodel-main-results.json").read_text(encoding="utf-8"))
     out = {}
     for cell in data["cells"]:
-        value = cell.get("accuracy") if cell.get("accuracy") is not None else cell.get("token_f1")
-        out[(cell["profile_id"], cell["dataset_id"])] = value
+        if cell.get("accuracy") is not None:
+            out[(cell["profile_id"], cell["dataset_id"])] = cell["accuracy"]
+    judged = by_meaning()["chapter4_strict"]["4.1"]
+    for pid, name in JUDGED_AS.items():
+        for (did, _), (key, _, n) in zip(READING, SETS, strict=True):
+            out[(pid, did)] = share(judged[name][key], n)
     for pid, _, _ in MODELS:
         for did, _ in MC + READING:
             if out.get((pid, did)) is None:
@@ -79,11 +96,11 @@ def fig_four_models() -> tuple[str, str, list[str], float]:
         cx += 17 + pc.text_width(name, pc.FS_SMALL) + 22
     h = 230
     panels = (("Trắc nghiệm: độ chính xác, %", MC, MODELS),
-              ("Đọc hiểu: token-F1", READING, MODELS))
+              ("Đọc hiểu: đúng theo nghĩa, %", READING, MODELS))
     for k, (title, datasets, models) in enumerate(panels):
         groups = [(label, [scores[(pid, did)] for pid, _, _ in models]) for did, label in datasets]
         body += four_bar_panel(title, groups, [(name, color) for _, name, color in models], 16, 38 + k * (h + 14),
-                               pc.WIDTH - 32, h)
+                               pc.WIDTH - 32, h, 1)
     return ("hinh_4_1_bon_mo_hinh.svg", "Hình 4.1. Bốn mô hình trên sáu bộ dữ liệu tiếng Việt", body,
             38 + 2 * (h + 14))
 
@@ -153,28 +170,27 @@ def fig_direct_vs_omp() -> tuple[str, str, list[str], float]:
     return "hinh_4_2_truc_tiep_va_omp.svg", "Hình 4.2. Gọi API trực tiếp so với qua omp đủ công cụ", body + part, y
 
 
-# Wide phase, MC-90 to MC-92: mean of the two draws per arm (accuracy for MC, token-F1 v2 for reading), and the
-# items S rescued and broke against B on draw 1 (exact match for reading).
-WIDE = (("Legal MC", 85.1, 86.2, 9, 11), ("Legal NLI", 92.0, 87.7, 4, 9), ("Vi-SQuAD", 92.8, 89.3, 18, 32),
-        ("Vi-DROP", 54.5, 75.9, 54, 17), ("ViBidLQA", 64.6, 65.9, 64, 49))
+# Wide phase, MC-90 to MC-92, Qwen on multiple choice: mean accuracy of the two draws per arm, and the items S rescued
+# and broke against B on draw 1.
+WIDE = (("Legal MC", 85.1, 86.2, 9, 11), ("Legal NLI", 92.0, 87.7, 4, 9))
 # Self-repair loop: (dataset, before, after, always-S, registered test met) for Qwen and MiMo. The first row is
-# MC-104 on 603 new items; the others are MC-105 (accuracy for MC, token-F1 v3 for reading).
+# MC-104 on 603 new items; the others are MC-105, multiple choice only (reading: loop_rows).
 LOOP = (("Câu mới, 603 câu", (69.0, 76.3, 74.0, True), (76.3, 78.4, 78.8, False)),
         ("VMLU valid", (69.9, 82.0, 80.4, True), (77.8, 83.2, 82.4, True)),
         ("Legal MC", (91.1, 87.0, 82.9, False), (91.8, 92.5, 91.8, False)),
-        ("Legal NLI", (90.7, 89.3, 83.3, False), (89.3, 88.7, 89.3, False)),
-        ("Vi-SQuAD", (89.7, 90.0, 89.8, False), (88.9, 91.3, 90.6, False)),
-        ("Vi-DROP", (54.3, 69.7, 75.4, True), (54.0, 76.0, 77.6, True)),
-        ("ViBidLQA test", (65.0, 69.7, 67.6, True), (72.9, 78.1, 76.6, True)))
+        ("Legal NLI", (90.7, 89.3, 83.3, False), (89.3, 88.7, 89.3, False)))
 
 
-LOOP_READING = {"Vi-SQuAD", "Vi-DROP", "ViBidLQA test"}
+SUBJECT_GROUPS = (("stem", "STEM"), ("social_science", "Khoa học xã hội"), ("humanity", "Nhân văn"), ("other", "Khác"))
+# MC-104, 603 new items (thesis table A.6): (accuracy, mean tokens per item) of direct asking, the self-repair loop,
+# CoT for every item and a vote over three CoT answers.
+NEW_ITEMS = (("Qwen3.5-9B", ((69.0, 118), (76.3, 1334), (74.0, 1049), (76.5, 3135))),
+             ("MiMo V2.6 Flash", ((76.3, 423), (78.4, 1390), (78.8, 1137), (80.3, 3619))))
 
 
-SEMANTIC = ROOT / "docs/research/semantic-accuracy-design-set-2026-12-27.json"
-SEMANTIC_KEYS = {"Vi-SQuAD": "squad", "Vi-DROP": "drop", "ViBidLQA": "bidlqa"}
-# ViBidLQA was read again together with the second direct draw; the figure shares that pass with the table of 4.3.
-REDRAW = ROOT / "docs/research/semantic-redraw-vibidlqa-2026-12-28/results.json"
+# Hình 4.3: MiMo's multiple choice, mean of draws 1-2 of MC-105 on the design items (judge_mimo_cot.py).
+MIMO_LEGAL = ROOT / "docs/research/mimo-cot-judge-2026-12-29/results.json"
+LEGAL_KEYS = {"Legal MC": "legal-mc", "Legal NLI": "legal-nli"}
 
 
 def swatches(items: tuple[tuple[str, str], ...], y: float) -> list[str]:
@@ -186,92 +202,96 @@ def swatches(items: tuple[tuple[str, str], ...], y: float) -> list[str]:
     return out
 
 
+def wide_columns() -> list[tuple[str, list, list, list]]:
+    """(model, multiple choice, reading by meaning, items CoT fixed and broke) for the two columns of fig_wide: scores are
+    means of two draws, the changed items those of draw 1."""
+    legal = json.loads(MIMO_LEGAL.read_text(encoding="utf-8"))["mimo_legal_two_draws"]
+    reading = {"Qwen3.5-9B": by_meaning()["chapter4_strict"]["4.3"],
+               "MiMo V2.6 Flash": by_meaning("tables.json")["chapter4"]["mimo_design_two_draws"]}
+    choice = {"Qwen3.5-9B": [(name, row[:2], row[2:]) for name, *row in WIDE],
+              "MiMo V2.6 Flash": [(name, [legal[key]["B"], legal[key]["S"]], (legal[key]["fixed"], legal[key]["broken"]))
+                                  for name, key in LEGAL_KEYS.items()]}
+    out = []
+    for model, sets in reading.items():
+        rows = [(name, sets[key]) for key, name, _ in SETS]
+        out.append((model, [(name, scores) for name, scores, _ in choice[model]],
+                    [(name, [share(row["B"], 2 * row["n"]), share(row["S"], 2 * row["n"])]) for name, row in rows],
+                    [(name, *changed) for name, _, changed in choice[model]]
+                    + [(name, row["cot_against_draw1"]["fixed"], row["cot_against_draw1"]["broken"]) for name, row in rows]))
+    if [r["n"] for r in (reading["Qwen3.5-9B"][k] for k, _, _ in SETS)] != [reading["MiMo V2.6 Flash"][k]["n"] for k, _, _ in SETS]:
+        raise SystemExit("Error: the two models do not cover the same reading items")
+    return out
+
+
 def fig_wide() -> tuple[str, str, list[str], float]:
-    """Qwen3.5-9B on the design set. Reading is drawn twice: by the automatic metric and by meaning
-    (an estimate from the reviewed answers of draw 1: analyze_semantic_by_dataset.py, and for ViBidLQA
-    review_semantic_redraw.py)."""
-    data = json.loads(SEMANTIC.read_text(encoding="utf-8"))
-    if data["model"] != "Qwen3.5-9B":
-        raise SystemExit(f"Error: {SEMANTIC.name} is not about Qwen3.5-9B")
-    meaning = {name: data["datasets"][key] for name, key in SEMANTIC_KEYS.items()}
-    again = json.loads(REDRAW.read_text(encoding="utf-8"))["strict"]
-    if again["population"] != meaning["ViBidLQA"]["n"]:
-        raise SystemExit(f"Error: {REDRAW.name} does not cover the ViBidLQA items of the design set")
-    share = 100 / again["population"]
-    meaning["ViBidLQA"] = {**meaning["ViBidLQA"], "b_meaning": {"pct": again["right_B1"]["items"] * share},
-                           "s_meaning": {"pct": again["right_S1"]["items"] * share},
-                           "rescued_meaning": again["fixed_cot"], "broken_meaning": again["broken_cot"]}
+    """Direct asking against CoT on the design set, one column per model on shared scales."""
     series = (("Hỏi thẳng", pc.BLUE), ("CoT, suy luận từng bước", pc.ORANGE))
-    body = [f'<text x="16" y="22" font-size="{pc.FS}" font-weight="600" fill="{INK}">'
-            f'Mô hình: Qwen3.5-9B, tập thiết kế 1.239 câu</text>', *swatches(series, 34)]
-    full, h, y0 = pc.WIDTH - 32, 146, 54
-    mc = [(name, [b, s]) for name, b, s, _, _ in WIDE if name not in meaning]
-    reading = [(name, [b, s]) for name, b, s, _, _ in WIDE if name in meaning]
-    split = full * len(mc) / len(WIDE)
-    body += four_bar_panel("Trắc nghiệm: độ chính xác, %", mc, list(series), 16, y0, split - 14, h, 1)
-    body += four_bar_panel("Đọc hiểu: token-F1", reading, list(series), 16 + split + 14, y0,
-                           full - split - 14, h, 1)
-    y1 = y0 + h + 6
-    by_meaning = [(name, [meaning[name]["b_meaning"]["pct"], meaning[name]["s_meaning"]["pct"]]) for name, _ in reading]
-    body += four_bar_panel("Đọc hiểu: đúng theo nghĩa, %", by_meaning, list(series), 16 + split + 14, y1,
-                           full - split - 14, h, 1)
-    for k, line in enumerate(("Điểm theo nghĩa là ước", "tính từ các câu trả lời", "được duyệt ở lượt 1.", "Hai khung trên là trung", "bình hai lượt.")):
-        body.append(f'<text x="16" y="{y1 + 40 + 18 * k}" font-size="{pc.FS_SMALL}" fill="{INK_2}">{line}</text>')
-    y2 = y1 + h + 10
-    body.append(f'<text x="16" y="{y2 + 16}" font-size="{pc.FS}" font-weight="600" fill="{INK}">'
-                f'CoT so với hỏi thẳng ở lượt 1, số câu</text>')
-    body += swatches((("CoT sửa đúng", pc.AQUA), ("CoT làm sai", YELLOW)), y2 + 28)
-    rows: list[tuple[str, float, float, bool]] = []
-    for name, _, _, rescued, broke in WIDE:
-        if name not in meaning:
-            rows.append((name, rescued, broke, True))
-            continue
-        m = meaning[name]
-        if (m["rescued_em"], m["broken_em"]) != (rescued, broke):
-            raise SystemExit(f"Error: {name}: exact-match counts differ from the review's")
-        rows += [(f"{name}, theo EM", rescued, broke, True),
-                 (f"{name}, theo nghĩa", m["rescued_meaning"]["items"], m["broken_meaning"]["items"], False)]
-    label_w, top, row_h = 158, y2 + 50, 21
-    mid = 16 + label_w + (full - label_w) * 0.45
-    unit = min((mid - 16 - label_w - 34) / max(r[2] for r in rows), (16 + full - mid - 40) / max(r[1] for r in rows))
-    for i, (label, rescued, broke, exact) in enumerate(rows):
-        y = top + i * row_h
-        about = "" if exact else "≈"
-        body.append(f'<text x="16" y="{y + 14}" font-size="{pc.FS_SMALL}" fill="{INK}">{label}</text>')
-        body.append(f'<rect x="{mid + 1:.1f}" y="{y + 2}" width="{rescued * unit:.1f}" height="15" rx="3" fill="{pc.AQUA}"/>')
-        body.append(f'<text x="{mid + rescued * unit + 6:.1f}" y="{y + 14}" font-size="{pc.FS_SMALL}" fill="{INK}">'
-                    f'{about}{rescued:.0f}</text>')
-        body.append(f'<rect x="{mid - 1 - broke * unit:.1f}" y="{y + 2}" width="{broke * unit:.1f}" height="15" rx="3" '
-                    f'fill="{YELLOW}"/>')
-        body.append(f'<text x="{mid - broke * unit - 6:.1f}" y="{y + 14}" font-size="{pc.FS_SMALL}" fill="{INK}" '
-                    f'text-anchor="end">{about}{broke:.0f}</text>')
-    bottom = top + len(rows) * row_h
-    body.append(f'<line x1="{mid:.1f}" y1="{top - 4}" x2="{mid:.1f}" y2="{bottom - 4}" stroke="{pc.INK_3}" '
-                f'stroke-width="1.5"/>')
-    return "hinh_4_3_wide_b_va_s.svg", "Hình 4.3. Qwen3.5-9B: hỏi thẳng và CoT trên tập thiết kế", body, bottom + 8
+    columns, gap, h, y0, row_h, label_w = wide_columns(), 30, 122, 32, 20, 74
+    w = (pc.WIDTH - 32 - gap) / 2
+    y1 = y0 + 24 + 2 * (h + 8) + 6
+    top, axis = y1 + 50, label_w + (w - label_w) * 0.42  # the axis of the fixed/broken bars, inside a column
+    changed = [row for *_, rows in columns for row in rows]
+    unit = min((axis - label_w - 30) / max(r[2] for r in changed), (w - axis - 32) / max(r[1] for r in changed))
+    body = swatches(series, 10)
+    for c, (model, choice, meaning, rows) in enumerate(columns):
+        x = 16 + c * (w + gap)
+        body.append(f'<text x="{x:.1f}" y="{y0 + 16}" font-size="{pc.FS + 1}" font-weight="700" fill="{INK}">{model}</text>')
+        for i, (title, groups) in enumerate((("Trắc nghiệm: độ chính xác, %", choice), ("Đọc hiểu: đúng theo nghĩa, %", meaning))):
+            body += four_bar_panel(title, groups, list(series), x, y0 + 24 + i * (h + 8), w, h, 1)
+        body.append(f'<text x="{x:.1f}" y="{y1 + 16}" font-size="{pc.FS}" font-weight="600" fill="{INK}">'
+                    f'CoT đổi kết quả, số câu</text>')
+        mid = x + axis
+        for i, (label, fixed, broken) in enumerate(rows):
+            y = top + i * row_h
+            body.append(f'<text x="{x:.1f}" y="{y + 14}" font-size="{pc.FS_SMALL}" fill="{INK}">{label}</text>')
+            body.append(f'<rect x="{mid + 1:.1f}" y="{y + 2}" width="{fixed * unit:.1f}" height="15" rx="3" fill="{pc.AQUA}"/>')
+            body.append(f'<text x="{mid + fixed * unit + 6:.1f}" y="{y + 14}" font-size="{pc.FS_SMALL}" fill="{INK}">'
+                        f'{fixed}</text>')
+            body.append(f'<rect x="{mid - 1 - broken * unit:.1f}" y="{y + 2}" width="{broken * unit:.1f}" height="15" rx="3" '
+                        f'fill="{YELLOW}"/>')
+            body.append(f'<text x="{mid - broken * unit - 6:.1f}" y="{y + 14}" font-size="{pc.FS_SMALL}" fill="{INK}" '
+                        f'text-anchor="end">{broken}</text>')
+        body.append(f'<line x1="{mid:.1f}" y1="{top - 4}" x2="{mid:.1f}" y2="{top + len(rows) * row_h - 4}" '
+                    f'stroke="{pc.INK_3}" stroke-width="1.5"/>')
+    body += swatches((("CoT sửa đúng", pc.AQUA), ("CoT làm sai", YELLOW)), y1 + 28)
+    return ("hinh_4_3_wide_b_va_s.svg", "Hình 4.3. Hỏi thẳng và CoT trên tập thiết kế, Qwen3.5-9B và MiMo-V2.6-Flash", body,
+            top + 5 * row_h + 10)
 
 
-def loop_panel(title: str, rows: list[tuple[str, tuple[float, float, float, bool]]], y0: float,
-               x_range: tuple[float, float] = (50, 100), label_w: float = 150, value_w: float = 118
+def loop_panel(title: str, rows: list[tuple[str, tuple[float, float, float | None, bool]]], y0: float,
+               x_range: tuple[float, float] = (50, 100), label_w: float = 150, value_w: float = 118,
+               step: int = 10, decimals: int = 1, gain_w: float = 0, row_h: float = 30
                ) -> tuple[list[str], float]:
-    """One row per dataset: hollow dot before, filled dot after, an arrow between them, a diamond for always-S."""
-    left, right = 16 + label_w, pc.WIDTH - 16 - value_w
-    top, row_h = y0 + 30, 30
+    """One row per dataset: hollow dot before, filled dot after, an arrow between them, a diamond for always-S.
+
+    A row without an always-S score has no diamond. gain_w > 0 adds a column of that width with after minus before;
+    the last row is then the overall score, in bold under a rule."""
+    left, right = 16 + label_w, pc.WIDTH - 16 - value_w - gain_w
+    top = y0 + 30
+    value_x = pc.WIDTH - 22 - gain_w
     bottom = top + row_h * len(rows)
     lo, hi = x_range
     sx = lambda v: left + (v - lo) / (hi - lo) * (right - left)  # noqa: E731
     out = [f'<text x="16" y="{y0 + 16}" font-size="{pc.FS}" font-weight="600" fill="{INK}">{title}</text>',
-           f'<text x="{pc.WIDTH - 22}" y="{top - 6}" font-size="{pc.FS_SMALL}" fill="{INK_2}" '
+           f'<text x="{value_x}" y="{top - 6}" font-size="{pc.FS_SMALL}" fill="{INK_2}" '
            f'text-anchor="end">Trước → sau</text>']
-    for t in range(int(lo), int(hi) + 1, 10):
+    if gain_w:
+        out.append(f'<text x="{pc.WIDTH - 22}" y="{top - 6}" font-size="{pc.FS_SMALL}" fill="{INK_2}" '
+                   f'text-anchor="end">Mức tăng</text>')
+    for t in range(int(lo), int(hi) + 1, step):
         out.append(f'<line x1="{sx(t):.1f}" y1="{top}" x2="{sx(t):.1f}" y2="{bottom}" stroke="{pc.GRID}" '
                    f'stroke-width="1"/>')
         out.append(f'<text x="{sx(t):.1f}" y="{bottom + 15}" font-size="{pc.FS_SMALL}" fill="{INK_2}" '
                    f'text-anchor="middle">{t}</text>')
     for i, (name, (before, after, always_s, met)) in enumerate(rows):
-        cy = top + row_h * (i + 0.5) - 4  # before and after on this line, always-S just below it
+        text_y = top + row_h * (i + 0.5) + 5
+        cy = text_y - (5 if always_s is None else 9)  # before and after on this line, always-S just below it
         weight = ' font-weight="700"' if met else ""
-        out.append(f'<text x="16" y="{cy + 9:.1f}" font-size="{pc.FS}" fill="{INK}">{name}</text>')
+        overall = gain_w > 0 and i == len(rows) - 1
+        if overall:
+            out.append(f'<line x1="16" y1="{top + row_h * i:.1f}" x2="{pc.WIDTH - 22}" y2="{top + row_h * i:.1f}" '
+                       f'stroke="{pc.INK_3}" stroke-width="1"/>')
+        out.append(f'<text x="16" y="{text_y:.1f}" font-size="{pc.FS}" fill="{INK}"{weight if overall else ""}>{name}</text>')
         x0, x1 = sx(before), sx(after)
         if abs(x1 - x0) > 9:
             tip = x1 - 7 if x1 > x0 else x1 + 7
@@ -279,25 +299,177 @@ def loop_panel(title: str, rows: list[tuple[str, tuple[float, float, float, bool
                        f'stroke-width="2"/>')
         out.append(pc.marker("circle", x0, cy, pc.BLUE, False))
         out.append(pc.marker("circle", x1, cy, pc.BLUE, True))
-        out.append(pc.marker("diamond", sx(always_s), cy + 10, pc.ORANGE, True, 4))
-        out.append(f'<text x="{pc.WIDTH - 22}" y="{cy + 9:.1f}" font-size="{pc.FS_SMALL}" fill="{INK}"{weight} '
-                   f'text-anchor="end">{vn_number(before, 1)} → {vn_number(after, 1)}</text>')
+        if always_s is not None:
+            out.append(pc.marker("diamond", sx(always_s), cy + 10, pc.ORANGE, True, 4))
+        out.append(f'<text x="{value_x}" y="{text_y:.1f}" font-size="{pc.FS_SMALL}" fill="{INK}"{weight} '
+                   f'text-anchor="end">{vn_number(before, decimals)} → {vn_number(after, decimals)}</text>')
+        if gain_w:
+            out.append(f'<text x="{pc.WIDTH - 22}" y="{text_y:.1f}" font-size="{pc.FS_SMALL}" fill="{INK}"{weight} '
+                       f'text-anchor="end">{pc.num(round(after - before, decimals), decimals)}</text>')
     return out, bottom + 24
+
+
+def fig_loop_new_items() -> tuple[str, str, list[str], float]:
+    """Accuracy against tokens on the 603 new items, one panel per model on shared axes. Marks as in fig_loop."""
+    for (name, points), row in zip(NEW_ITEMS, LOOP[0][1:], strict=True):
+        if tuple(score for score, _ in points[:3]) != row[:3]:
+            raise SystemExit(f"Error: {name}: scores on the new items differ from LOOP")
+    series = [pc.Series("Hỏi thẳng", pc.BLUE, "circle", False), pc.Series("Vòng tự sửa", pc.BLUE, "circle"),
+              pc.Series("CoT cho mọi câu", pc.ORANGE, "diamond"),
+              pc.Series("Bỏ phiếu ba lần CoT", pc.ORANGE, "diamond", False)]
+    body, _ = pc.legend(series, 16, 18)
+    top, bottom, (lo, hi), (x_lo, x_hi) = 66, 256, (68, 82), (80, 6000)
+    panel_w = (pc.WIDTH - 32 - 20) / 2
+    # label offsets: below the mark where the CoT point sits just above it, otherwise above
+    below = {("Qwen3.5-9B", 2), ("MiMo V2.6 Flash", 1)}
+    for k, (name, points) in enumerate(NEW_ITEMS):
+        x0 = 16 + k * (panel_w + 20)
+        left, right = x0 + 26, x0 + panel_w
+        sx = lambda v, a=left, b=right: a + math.log(v / x_lo) / math.log(x_hi / x_lo) * (b - a)  # noqa: E731
+        sy = lambda v: bottom - (v - lo) / (hi - lo) * (bottom - top)  # noqa: E731
+        body.append(f'<text x="{x0:.1f}" y="48" font-size="{pc.FS}" font-weight="600" fill="{INK}">'
+                    f'{name}: độ chính xác, %</text>')
+        for t in range(lo, hi + 1, 2):
+            body.append(f'<line x1="{left:.1f}" y1="{sy(t):.1f}" x2="{right:.1f}" y2="{sy(t):.1f}" '
+                        f'stroke="{pc.INK_3 if t == lo else pc.GRID}" stroke-width="1"/>')
+            if (t - lo) % 4 == 0:
+                body.append(f'<text x="{left - 6:.1f}" y="{sy(t) + 4.5:.1f}" font-size="{pc.FS_SMALL}" fill="{INK_2}" '
+                            f'text-anchor="end">{t}</text>')
+        for t in (100, 300, 1000, 3000):
+            body.append(f'<line x1="{sx(t):.1f}" y1="{bottom}" x2="{sx(t):.1f}" y2="{bottom + 4}" stroke="{pc.INK_3}"/>')
+            body.append(f'<text x="{sx(t):.1f}" y="{bottom + 18}" font-size="{pc.FS_SMALL}" fill="{INK_2}" '
+                        f'text-anchor="middle">{vn_number(t)}</text>')
+        (y0, t0), (y1, t1) = points[0], points[1]
+        body.append(f'<line x1="{sx(t0):.1f}" y1="{sy(y0):.1f}" x2="{sx(t1):.1f}" y2="{sy(y1):.1f}" stroke="{pc.BLUE}" '
+                    f'stroke-width="2"/>')
+        for i, ((score, tokens), s) in enumerate(zip(points, series, strict=True)):
+            x, y = sx(tokens), sy(score)
+            body.append(pc.marker(s.shape, x, y, s.color, s.filled))
+            dy = 20 if (name, i) in below else -11
+            body.append(f'<text x="{x:.1f}" y="{y + dy:.1f}" font-size="{pc.FS_SMALL}" fill="{INK}" text-anchor="middle" '
+                        f'paint-order="stroke" stroke="{pc.SURFACE}" stroke-width="3">{vn_number(score, 1)}</text>')
+    body.append(f'<text x="{pc.WIDTH / 2:.1f}" y="{bottom + 40}" font-size="{pc.FS_SMALL}" fill="{INK_2}" '
+                f'text-anchor="middle">Token trung bình mỗi câu, thang log</text>')
+    return "hinh_4_4_vong_tu_sua_cau_moi.svg", "Hình 4.4. Vòng tự sửa trên 603 câu mới: điểm và số token", body, bottom + 52
+
+
+# (fill, outline) of a box in the loop diagram; direct asking and CoT keep the hues they have in figures 4.3 to 4.5
+LOOP_KINDS = {"direct": ("#e7f0fb", pc.BLUE), "cot": ("#fdece5", pc.ORANGE), "rule": (pc.SURFACE, pc.INK_3),
+              "final": ("#e6f6ef", pc.AQUA)}
+# What "sure enough" means, as diagnostic_table_loop.choose applies it.
+LOOP_SURE = (("Qwen, câu trắc nghiệm", ("Hỏi thẳng một lần ở temperature 0 và đọc xác suất của",
+                                        "chữ cái được chọn. Đủ chắc khi xác suất từ 0,80 trở lên.")),
+             ("MiMo, và mọi câu đọc hiểu", ("Hỏi thẳng hai lần. Đủ chắc khi hai lần cho cùng một đáp án.",)))
+
+
+def loop_box(x: float, y: float, w: float, h: float, kind: str, lines: tuple[str, ...]) -> list[str]:
+    """A box centred on (x, y); its first line is bold, the others are smaller."""
+    fill, outline = LOOP_KINDS[kind]
+    out = [f'<rect x="{x - w / 2}" y="{y - h / 2}" width="{w}" height="{h}" rx="7" fill="{fill}" stroke="{outline}" stroke-width="1.4"/>']
+    top = y - (len(lines) - 1) * 9 + 5
+    for k, line in enumerate(lines):
+        style = f'font-size="14" font-weight="600" fill="{INK}"' if k == 0 else f'font-size="12.5" fill="{INK_2}"'
+        out.append(f'<text x="{x}" y="{top + 18 * k:.1f}" text-anchor="middle" {style}>{line}</text>')
+    return out
+
+
+def loop_question(x: float, y: float, half_w: float, half_h: float, lines: tuple[str, ...]) -> list[str]:
+    fill, outline = LOOP_KINDS["rule"]
+    corners = f"{x},{y - half_h} {x + half_w},{y} {x},{y + half_h} {x - half_w},{y}"
+    out = [f'<polygon points="{corners}" fill="{fill}" stroke="{outline}" stroke-width="1.4" stroke-linejoin="round"/>']
+    top = y - (len(lines) - 1) * 8.5 + 5
+    return out + [f'<text x="{x}" y="{top + 17 * k:.1f}" text-anchor="middle" font-size="13.5" fill="{INK}">{line}</text>'
+                  for k, line in enumerate(lines)]
+
+
+def loop_arrow(points: str, label: str = "", at: tuple[float, float] = (0, 0)) -> list[str]:
+    out = [f'<polyline points="{points}" fill="none" stroke="{INK_2}" stroke-width="1.4" marker-end="url(#tip)"/>']
+    return out + ([f'<text x="{at[0]}" y="{at[1]}" font-size="13" fill="{INK_2}">{label}</text>'] if label else [])
+
+
+def fig_loop_steps() -> tuple[str, str, list[str], float]:
+    """Section 3.9: the three steps of the self-repair loop and where each one stops."""
+    ask, check, final = 162.0, 376.0, 588.0
+    rows = (96.0, 206.0, 316.0)
+    out = [f'<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
+           f'<path d="M0,0 L10,5 L0,10 z" fill="{INK_2}"/></marker></defs>']
+    out += loop_box(ask, 25, 104, 32, "rule", ("Câu hỏi",)) + loop_arrow(f"{ask},41 {ask},{rows[0] - 28}")
+    for k, y in enumerate(rows, 1):
+        out.append(f'<text x="8" y="{y + 5}" font-size="14" font-weight="600" fill="{INK_2}">Bước {k}</text>')
+    out += loop_box(ask, rows[0], 160, 52, "direct", ("Hỏi thẳng", "một hoặc hai lần"))
+    out += loop_box(ask, rows[1], 160, 52, "cot", ("Hỏi CoT", "một lần"))
+    out += loop_box(ask, rows[2], 160, 52, "cot", ("Hỏi CoT", "thêm hai lần"))
+    out += loop_question(check, rows[0], 78, 36, ("Đủ chắc?",))
+    out += loop_question(check, rows[1], 98, 43, ("Trùng một đáp án", "hỏi thẳng?"))
+    out += loop_box(check, rows[2], 150, 52, "rule", ("Lấy đa số", "của ba lần CoT"))
+    for y, half, name in ((rows[0], 78, "Đáp án hỏi thẳng"), (rows[1], 98, "Đáp án trùng nhau"), (rows[2], 75, "Đáp án đa số")):
+        out += loop_box(final, y, 164, 40, "final", (name,)) + loop_arrow(f"{ask + 80},{y} {check - half},{y}")
+        out += loop_arrow(f"{check + half},{y} {final - 82},{y}", "" if y == rows[2] else "có", (check + half + 3, y - 7))
+    for low, below in ((rows[0] + 36, rows[1]), (rows[1] + 43, rows[2])):  # from a question down to the next step
+        turn = low + 14
+        out += loop_arrow(f"{check},{low} {check},{turn} {ask},{turn} {ask},{below - 27}", "không", (check - 46, turn - 5))
+    y = rows[2] + 62
+    out.append(f'<text x="8" y="{y}" font-size="13.5" font-weight="600" fill="{INK}">Thế nào là “đủ chắc”?</text>')
+    for name, lines in LOOP_SURE:
+        y += 22
+        out.append(f'<text x="8" y="{y}" font-size="13" fill="{INK}">{name}</text>')
+        for k, line in enumerate(lines):
+            y += 17 if k else 0
+            out.append(f'<text x="208" y="{y}" font-size="13" fill="{INK_2}">{line}</text>')
+    return "hinh_3_2_vong_tu_sua.svg", "Hình 3.2. Ba bước của vòng tự sửa", out, y + 14
+
+
+def loop_rows(model: str) -> list[tuple[str, tuple[float, float, float, bool]]]:
+    """The six familiar sets of MC-105 for one model: multiple choice as registered, reading by meaning; the flag is the
+    Holm test over the card's 12 cells with the reading cells by meaning."""
+    column = {"qwen": 0, "mimo": 1}[model]
+    cells = by_meaning()["chapter4_strict"]["4.5.2"]
+    choice = [(name, both[column]) for name, *both in LOOP if name != "Câu mới, 603 câu"]
+    return choice + [(name, (*(share(cells[f"{model}:{key}"][c], n) for c in ("before", "after", "always_S")),
+                             cells[f"{model}:{key}"]["p_holm"] < 0.05)) for key, name, n in SETS]
 
 
 def fig_loop() -> tuple[str, str, list[str], float]:
     series = [pc.Series("Hỏi thẳng, trước", pc.BLUE, "circle", False), pc.Series("Vòng tự sửa, sau", pc.BLUE, "circle"),
               pc.Series("CoT cho mọi câu", pc.ORANGE, "diamond")]
     body, _ = pc.legend(series, 16, 16)
-    familiar = [row for row in LOOP if row[0] != "Câu mới, 603 câu"]  # the 603 new items are reported in text (4.5.1)
-    part, y = loop_panel("Qwen3.5-9B", [(name, q) for name, q, _ in familiar], 26)
-    body += part
-    part, y = loop_panel("MiMo V2.6 Flash, chỉ trắc nghiệm",
-                         [(name, m) for name, _, m in familiar if name not in LOOP_READING], y)
-    body += part
+    y: float = 26
+    for title, model in (("Qwen3.5-9B", "qwen"), ("MiMo V2.6 Flash", "mimo")):
+        part, y = loop_panel(title, loop_rows(model), y)
+        body += part
     body.append(f'<text x="{(16 + 150 + pc.WIDTH - 16 - 118) / 2:.1f}" y="{y + 8}" font-size="{pc.FS_SMALL}" '
-                f'fill="{INK_2}" text-anchor="middle">Điểm: độ chính xác với trắc nghiệm, token-F1 với đọc hiểu</text>')
-    return "hinh_4_5_vong_tu_sua_truoc_sau.svg", "Hình 4.3. Trước và sau vòng tự sửa trên sáu bộ quen thuộc", body, y + 18
+                f'fill="{INK_2}" text-anchor="middle">Trắc nghiệm: độ chính xác, %. Đọc hiểu: đúng theo nghĩa, %</text>')
+    return "hinh_4_5_vong_tu_sua_truoc_sau.svg", "Hình 4.5. Trước và sau vòng tự sửa trên sáu bộ quen thuộc", body, y + 18
+
+
+def vmlu_test_rows(stem: str) -> list[tuple[str, tuple[float, float, None, bool]]]:
+    """(before, after) per subject group and overall, from the two vmlu.ai score reports of one model."""
+    before, after = (json.loads((ROOT / "docs/research" / f"{stem.format(arm=arm)}.json").read_text(encoding="utf-8"))
+                     for arm in ("before", "loop"))
+    for report, arm in ((before, "before"), (after, "loop")):
+        if report["arm"] != arm or report["item_count"] != 9833:
+            raise SystemExit(f"Error: {stem}: not the {arm} report on the 9,833 test items")
+    rows, subjects = [], 0
+    for key, name in SUBJECT_GROUPS:
+        a, b = before["categories"][key], after["categories"][key]
+        if set(a["subjects"]) != set(b["subjects"]):
+            raise SystemExit(f"Error: {stem}: the two reports list different subjects in {key}")
+        subjects += len(a["subjects"])
+        rows.append((f"{name}, {len(a['subjects'])} môn", (a["total"], b["total"], None, False)))
+    return [*rows, (f"Tổng, {subjects} môn", (before["total"], after["total"], None, True))]
+
+
+def fig_vmlu_test() -> tuple[str, str, list[str], float]:
+    series = [pc.Series("Hỏi thẳng, trước", pc.BLUE, "circle", False), pc.Series("Vòng tự sửa, sau", pc.BLUE, "circle")]
+    body, _ = pc.legend(series, 16, 16)
+    y: float = 26
+    for title, stem in (("Qwen3.5-9B", "qwen-vmlu-test-server-grade-mc109-{arm}-2026-11-07"),
+                        ("MiMo V2.6 Flash", "mimo-vmlu-test-server-grade-mc110c-{arm}-2026-11-11")):
+        part, y = loop_panel(title, vmlu_test_rows(stem), y, (60, 90), 174, 112, 5, 2, 76, 24)
+        body += part
+    body.append(f'<text x="{(16 + 174 + pc.WIDTH - 16 - 188) / 2:.1f}" y="{y + 8}" font-size="{pc.FS_SMALL}" '
+                f'fill="{INK_2}" text-anchor="middle">Điểm vmlu.ai, trung bình các môn trong nhóm</text>')
+    return "hinh_4_6_vmlu_test_nhom_mon.svg", "Hình 4.6. Điểm vmlu.ai trên VMLU test theo nhóm môn", body, y + 18
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -305,7 +477,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out-dir", type=Path, default=OUT_DIR)
     ap.add_argument("--no-png", action="store_true")
     args = ap.parse_args(argv)
-    for fn in (fig_four_models, fig_compliance, fig_direct_vs_omp, fig_wide, fig_loop):
+    for fn in (fig_four_models, fig_compliance, fig_direct_vs_omp, fig_wide, fig_loop_steps, fig_loop_new_items,
+               fig_loop, fig_vmlu_test):
         name, title, body, height = fn()
         path = args.out_dir / name
         path.write_text(pc.svg(title, body, height), encoding="utf-8")

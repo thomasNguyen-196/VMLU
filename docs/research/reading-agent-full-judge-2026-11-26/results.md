@@ -1,5 +1,7 @@
 # MC-118, exploratory: a blind judge on all 4,800 agent answers (results)
 
+> **Graded again on 2026-12-29.** Claude Opus 5.6 re-read these 4,800 answers; its labels replace the Opus 5.5 labels below. See `../agent-regrade-opus-5-6-2026-12-29/results.md`.
+
 Run on 2026-11-26/27 under `plan.md` (sha256 `cd097ac8…`, written before judging). This pass is **exploratory and not part of MC-118's registration.** The registered analysis (report `9c376d4c…`) and the registered judge sample (`dd8219cb…`) stand.
 
 ## Setup
