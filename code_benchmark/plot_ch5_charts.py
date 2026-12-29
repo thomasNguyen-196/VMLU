@@ -17,6 +17,8 @@ on white; an ordinal blue ramp for ordered stages).
 from __future__ import annotations
 
 import argparse
+import json
+import math
 import shutil
 import subprocess  # nosec B404 — headless Chrome only, on SVG files this script wrote
 import tempfile
@@ -31,6 +33,7 @@ except ImportError:  # executed from code_benchmark/
 
 BLUE, ORANGE, AQUA = "#2a78d6", "#eb6834", "#1baf7a"
 ORDINAL = ("#86b6ef", "#5598e7", "#2a78d6", "#184f95")  # validated --ordinal on the light surface
+LEGAL_DIRECT = Path(__file__).resolve().parents[1] / "docs/research/legal-direct-judge-2026-12-28/results.json"
 WIDTH = 680
 COL_W = 74  # width of one value column on the right of a dot panel
 FS, FS_SMALL = 14, 13  # about 8 pt and 7.5 pt at the text width of an A4 page
@@ -196,8 +199,9 @@ def grouped_panel(title: str, groups: list[tuple[str, list[float]]], series: lis
             bx = gx + (k - n / 2) * (bar_w + 2) + 1
             bh = max(v / vmax * (bottom - top), 0.0)
             if bh > 0:
-                out.append(f'<path d="M{bx:.1f},{bottom} V{bottom - bh + 4:.1f} q0,-4 4,-4 H{bx + bar_w - 4:.1f} '
-                           f'q4,0 4,4 V{bottom} Z" fill="{color}"/>')
+                r = 4 if bh >= 4 else round(bh, 1)  # a very low bar must not round below the baseline
+                out.append(f'<path d="M{bx:.1f},{bottom} V{bottom - bh + r:.1f} q0,-{r} {r},-{r} H{bx + bar_w - r:.1f} '
+                           f'q{r},0 {r},{r} V{bottom} Z" fill="{color}"/>')
             out.append(f'<text x="{bx + bar_w / 2:.1f}" y="{bottom - bh - 5:.1f}" font-size="{FS_SMALL}" fill="{INK}" '
                        f'text-anchor="middle">{escape(fmt(v))}</text>')
     return out
@@ -345,7 +349,23 @@ SCORE_PANELS = {
 }
 
 
-def _score_figure(keys: tuple[str, ...]) -> tuple[list[str], float]:
+def meaning_panel() -> tuple[str, list[tuple[str, list[float]]]]:
+    """ViBidLQA by meaning, the same answers as the token-F1 panel. Labels by Claude Opus: 5.6 for direct asking,
+    5.5 for the agent arms; allowed in one chart by the anchor rule of the 2026-12-28 plan."""
+    data = json.loads(LEGAL_DIRECT.read_text(encoding="utf-8"))
+    if not data["anchors"]["one_chart_allowed"]:
+        raise SystemExit("Error: the two judges disagree too much on the anchors for one chart")
+    means = data["arm_means_points"]
+    for key, (name, values) in zip(("qwen", "mimo", "muse"), SCORE_PANELS["vibidlqa"][1], strict=True):
+        if any(abs(a - b) > 0.051 for a, b in zip(means["token_f1"][key].values(), values, strict=True)):
+            raise SystemExit(f"Error: {name}: the judged answers do not have the token-F1 of the chart")
+    half_up = lambda v: math.floor(v * 10 + 0.5) / 10  # noqa: E731
+    return ("ViBidLQA, 400 câu: đúng theo nghĩa, %",
+            [(name, [half_up(means["meaning"][key][arm]) for arm in ("C", "DSHF", "OMPF", "OMPS")])
+             for key, (name, _) in zip(("qwen", "mimo", "muse"), SCORE_PANELS["vibidlqa"][1], strict=True)])
+
+
+def _score_figure(keys: tuple[str, ...], h: float = 190) -> tuple[list[str], float]:
     body: list[str] = []
     cx = 16
     for name, color in SCORE_SERIES:
@@ -353,16 +373,15 @@ def _score_figure(keys: tuple[str, ...]) -> tuple[list[str], float]:
         body.append(f'<text x="{cx + 16}" y="20" font-size="{FS_SMALL}" fill="{INK_2}">{escape(name)}</text>')
         cx += 16 + text_width(name, FS_SMALL) + 22
     one = lambda v: vn_number(v, 1)  # noqa: E731
-    h = 190
     for i, key in enumerate(keys):
-        title, groups = SCORE_PANELS[key]
+        title, groups = meaning_panel() if key == "vibidlqa_meaning" else SCORE_PANELS[key]
         body += grouped_panel(title, groups, SCORE_SERIES, 16, 34 + i * (h + 8), WIDTH - 32, h, 100, one, bar_w=44)
     return body, 34 + len(keys) * (h + 8)
 
 
 def fig_scores() -> Figure:
     """Chapter 5 legal set only (section 5.3); Reading-400 has its own figure in section 5.5."""
-    body, height = _score_figure(("mc", "vibidlqa"))
+    body, height = _score_figure(("mc", "vibidlqa", "vibidlqa_meaning"), h=160)
     return "hinh_5_1_diem_ba_mo_hinh.svg", "Hình 5.1. Điểm của ba mô hình theo nhánh trên tập luật", body, height
 
 
