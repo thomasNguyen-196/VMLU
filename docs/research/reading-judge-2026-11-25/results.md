@@ -1,5 +1,7 @@
 # Reading-400: model-as-judge check of the automatic reading metrics (results)
 
+> **Graded again on 2026-12-29.** Claude Opus 5.6 re-read these 800 answers; its labels replace the Opus 5.5 labels below. See `../agent-regrade-opus-5-6-2026-12-29/results.md`.
+
 Run on 2026-11-25 under `plan.md` (sha256 `ac99f17e…`, written before judging; `analyze` checks it is unchanged). Exploratory.
 
 ## Setup
