@@ -1,6 +1,6 @@
 """Figures for thesis chapter 4: four models on six Vietnamese datasets, direct API against omp with full tools,
-B against S on the wide phase, and before/after the self-repair loop. Stdlib SVG plus a 2x PNG, with the helpers
-of plot_ch5_charts.
+B against S on the wide phase, the steps of the self-repair loop (figure 3.2), and before/after it. Stdlib SVG plus a
+2x PNG, with the helpers of plot_ch5_charts.
 
 Reading is drawn by meaning, never by tokens (owner, 2026-12-29): docs/research/reading-by-meaning-2026-12-29, the share
 of answers Claude Opus 5.6 judged right against the reference. Only fig_direct_vs_omp, which the thesis no longer uses,
@@ -353,6 +353,72 @@ def fig_loop_new_items() -> tuple[str, str, list[str], float]:
     return "hinh_4_4_vong_tu_sua_cau_moi.svg", "Hình 4.4. Vòng tự sửa trên 603 câu mới: điểm và số token", body, bottom + 52
 
 
+# (fill, outline) of a box in the loop diagram; direct asking and CoT keep the hues they have in figures 4.3 to 4.5
+LOOP_KINDS = {"direct": ("#e7f0fb", pc.BLUE), "cot": ("#fdece5", pc.ORANGE), "rule": (pc.SURFACE, pc.INK_3),
+              "final": ("#e6f6ef", pc.AQUA)}
+# What "sure enough" means, as diagnostic_table_loop.choose applies it.
+LOOP_SURE = (("Qwen, câu trắc nghiệm", ("Hỏi thẳng một lần ở temperature 0 và đọc xác suất của",
+                                        "chữ cái được chọn. Đủ chắc khi xác suất từ 0,80 trở lên.")),
+             ("MiMo, và mọi câu đọc hiểu", ("Hỏi thẳng hai lần. Đủ chắc khi hai lần cho cùng một đáp án.",)))
+
+
+def loop_box(x: float, y: float, w: float, h: float, kind: str, lines: tuple[str, ...]) -> list[str]:
+    """A box centred on (x, y); its first line is bold, the others are smaller."""
+    fill, outline = LOOP_KINDS[kind]
+    out = [f'<rect x="{x - w / 2}" y="{y - h / 2}" width="{w}" height="{h}" rx="7" fill="{fill}" stroke="{outline}" stroke-width="1.4"/>']
+    top = y - (len(lines) - 1) * 9 + 5
+    for k, line in enumerate(lines):
+        style = f'font-size="14" font-weight="600" fill="{INK}"' if k == 0 else f'font-size="12.5" fill="{INK_2}"'
+        out.append(f'<text x="{x}" y="{top + 18 * k:.1f}" text-anchor="middle" {style}>{line}</text>')
+    return out
+
+
+def loop_question(x: float, y: float, half_w: float, half_h: float, lines: tuple[str, ...]) -> list[str]:
+    fill, outline = LOOP_KINDS["rule"]
+    corners = f"{x},{y - half_h} {x + half_w},{y} {x},{y + half_h} {x - half_w},{y}"
+    out = [f'<polygon points="{corners}" fill="{fill}" stroke="{outline}" stroke-width="1.4" stroke-linejoin="round"/>']
+    top = y - (len(lines) - 1) * 8.5 + 5
+    return out + [f'<text x="{x}" y="{top + 17 * k:.1f}" text-anchor="middle" font-size="13.5" fill="{INK}">{line}</text>'
+                  for k, line in enumerate(lines)]
+
+
+def loop_arrow(points: str, label: str = "", at: tuple[float, float] = (0, 0)) -> list[str]:
+    out = [f'<polyline points="{points}" fill="none" stroke="{INK_2}" stroke-width="1.4" marker-end="url(#tip)"/>']
+    return out + ([f'<text x="{at[0]}" y="{at[1]}" font-size="13" fill="{INK_2}">{label}</text>'] if label else [])
+
+
+def fig_loop_steps() -> tuple[str, str, list[str], float]:
+    """Section 3.9: the three steps of the self-repair loop and where each one stops."""
+    ask, check, final = 162.0, 376.0, 588.0
+    rows = (96.0, 206.0, 316.0)
+    out = [f'<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
+           f'<path d="M0,0 L10,5 L0,10 z" fill="{INK_2}"/></marker></defs>']
+    out += loop_box(ask, 25, 104, 32, "rule", ("Câu hỏi",)) + loop_arrow(f"{ask},41 {ask},{rows[0] - 28}")
+    for k, y in enumerate(rows, 1):
+        out.append(f'<text x="8" y="{y + 5}" font-size="14" font-weight="600" fill="{INK_2}">Bước {k}</text>')
+    out += loop_box(ask, rows[0], 160, 52, "direct", ("Hỏi thẳng", "một hoặc hai lần"))
+    out += loop_box(ask, rows[1], 160, 52, "cot", ("Hỏi CoT", "một lần"))
+    out += loop_box(ask, rows[2], 160, 52, "cot", ("Hỏi CoT", "thêm hai lần"))
+    out += loop_question(check, rows[0], 78, 36, ("Đủ chắc?",))
+    out += loop_question(check, rows[1], 98, 43, ("Trùng một đáp án", "hỏi thẳng?"))
+    out += loop_box(check, rows[2], 150, 52, "rule", ("Lấy đa số", "của ba lần CoT"))
+    for y, half, name in ((rows[0], 78, "Đáp án hỏi thẳng"), (rows[1], 98, "Đáp án trùng nhau"), (rows[2], 75, "Đáp án đa số")):
+        out += loop_box(final, y, 164, 40, "final", (name,)) + loop_arrow(f"{ask + 80},{y} {check - half},{y}")
+        out += loop_arrow(f"{check + half},{y} {final - 82},{y}", "" if y == rows[2] else "có", (check + half + 3, y - 7))
+    for low, below in ((rows[0] + 36, rows[1]), (rows[1] + 43, rows[2])):  # from a question down to the next step
+        turn = low + 14
+        out += loop_arrow(f"{check},{low} {check},{turn} {ask},{turn} {ask},{below - 27}", "không", (check - 46, turn - 5))
+    y = rows[2] + 62
+    out.append(f'<text x="8" y="{y}" font-size="13.5" font-weight="600" fill="{INK}">Thế nào là “đủ chắc”?</text>')
+    for name, lines in LOOP_SURE:
+        y += 22
+        out.append(f'<text x="8" y="{y}" font-size="13" fill="{INK}">{name}</text>')
+        for k, line in enumerate(lines):
+            y += 17 if k else 0
+            out.append(f'<text x="208" y="{y}" font-size="13" fill="{INK_2}">{line}</text>')
+    return "hinh_3_2_vong_tu_sua.svg", "Hình 3.2. Ba bước của vòng tự sửa", out, y + 14
+
+
 def loop_rows(model: str) -> list[tuple[str, tuple[float, float, float, bool]]]:
     """The six familiar sets of MC-105 for one model: multiple choice as registered, reading by meaning; the flag is the
     Holm test over the card's 12 cells with the reading cells by meaning."""
@@ -411,8 +477,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out-dir", type=Path, default=OUT_DIR)
     ap.add_argument("--no-png", action="store_true")
     args = ap.parse_args(argv)
-    for fn in (fig_four_models, fig_compliance, fig_direct_vs_omp, fig_wide, fig_loop_new_items, fig_loop,
-                fig_vmlu_test):
+    for fn in (fig_four_models, fig_compliance, fig_direct_vs_omp, fig_wide, fig_loop_steps, fig_loop_new_items,
+               fig_loop, fig_vmlu_test):
         name, title, body, height = fn()
         path = args.out_dir / name
         path.write_text(pc.svg(title, body, height), encoding="utf-8")
