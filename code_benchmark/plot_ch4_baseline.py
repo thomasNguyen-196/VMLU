@@ -2,10 +2,9 @@
 B against S on the wide phase, and before/after the self-repair loop. Stdlib SVG plus a 2x PNG, with the helpers
 of plot_ch5_charts.
 
-Outside figures 4.1 and 4.3 no reading cell of the two MiMo models is drawn (thesis decision of 2026-12-15): answering directly, MiMo bolds the
-answer and appends working or a list, so token-F1 scores many right answers low (on Vi-DROP 71 of MiMo-V2.6-Flash's
-95 answers under 0.5 still contain the gold answer, against 2 of Qwen's 74). Figure 4.3 draws
-MiMo-V2.6-Flash's token-F1 beside its score by meaning (owner, 2026-12-29).
+Reading is drawn by meaning, never by tokens (owner, 2026-12-29): docs/research/reading-by-meaning-2026-12-29, the share
+of answers Claude Opus 5.6 judged right against the reference. Only fig_direct_vs_omp, which the thesis no longer uses,
+still draws token-F1.
 
 The first two figures read the registered results published in web/data/vi-multimodel-main-results.json
 (MC-53 to MC-56) and web/data/benchmark-reports.json (MC-80 to MC-89) and fail if a cell is missing. The wide-phase
@@ -38,20 +37,37 @@ READING = (("vi-multimodel-v1-vi-squad-200", "Vi-SQuAD"), ("vi-multimodel-v1-vi-
 DIRECT_OMP = (("Qwen3.5-9B", "qwen-direct-mc83", "qwen-omp-full-tools-mc88", YELLOW),
               ("MiMo V2.6 Flash", "mimo26-direct-mc85", "mimo-omp-full-tools-mc89", pc.ORANGE),
               ("Muse Spark 1.3", "muse13-direct", "muse13-omp-full-tools-mc86-r2", pc.BLUE))
-# Models whose reading scores the direct-versus-omp figure leaves out: answer format, not content, drives their
-# token-F1. Hình 4.1 does draw them, because that format is the behaviour the baseline shows (owner, 22/12/2026).
+# Models whose reading scores the direct-versus-omp figure leaves out: answer format, not content, drives their token-F1.
 NO_READING = {"mimo-v2-6-flash", "mimo-v2-5", "MiMo V2.6 Flash"}
 DATASETS_DO = (("VMLU Valid", "accuracy", "VMLU valid"), ("VMLU Dev", "accuracy", "VMLU dev"),
                ("Legal NLI", "accuracy", "Legal NLI"), ("Vi-SQuAD", "token_f1", "Vi-SQuAD"),
                ("Vi-DROP", "token_f1", "Vi-DROP"), ("ViBidLQA Test", "token_f1", "ViBidLQA test"))
 
 
+MEANING = ROOT / "docs/research/reading-by-meaning-2026-12-29"
+SETS = (("squad", "Vi-SQuAD", 200), ("drop", "Vi-DROP", 200), ("bidlqa", "ViBidLQA", 603))
+JUDGED_AS = {"muse-spark-1-3-contributor": "muse", "mimo-v2-6-flash": "mimo", "mimo-v2-5": "mimo25", "qwen3-5-9b-65k": "qwen"}
+
+
+def by_meaning(name: str = "results.json") -> dict:
+    return json.loads((MEANING / name).read_text(encoding="utf-8"))
+
+
+def share(points: float, n: int) -> float:
+    """The unrounded share behind a published two-decimal value of n answers, so that one decimal rounds correctly."""
+    return 100 * round(points * n / 100) / n
+
+
 def main_scores() -> dict[tuple[str, str], float]:
     data = json.loads((ROOT / "web/data/vi-multimodel-main-results.json").read_text(encoding="utf-8"))
     out = {}
     for cell in data["cells"]:
-        value = cell.get("accuracy") if cell.get("accuracy") is not None else cell.get("token_f1")
-        out[(cell["profile_id"], cell["dataset_id"])] = value
+        if cell.get("accuracy") is not None:
+            out[(cell["profile_id"], cell["dataset_id"])] = cell["accuracy"]
+    judged = by_meaning()["chapter4_strict"]["4.1"]
+    for pid, name in JUDGED_AS.items():
+        for (did, _), (key, _, n) in zip(READING, SETS, strict=True):
+            out[(pid, did)] = share(judged[name][key], n)
     for pid, _, _ in MODELS:
         for did, _ in MC + READING:
             if out.get((pid, did)) is None:
@@ -80,11 +96,11 @@ def fig_four_models() -> tuple[str, str, list[str], float]:
         cx += 17 + pc.text_width(name, pc.FS_SMALL) + 22
     h = 230
     panels = (("Trắc nghiệm: độ chính xác, %", MC, MODELS),
-              ("Đọc hiểu: token-F1", READING, MODELS))
+              ("Đọc hiểu: đúng theo nghĩa, %", READING, MODELS))
     for k, (title, datasets, models) in enumerate(panels):
         groups = [(label, [scores[(pid, did)] for pid, _, _ in models]) for did, label in datasets]
         body += four_bar_panel(title, groups, [(name, color) for _, name, color in models], 16, 38 + k * (h + 14),
-                               pc.WIDTH - 32, h)
+                               pc.WIDTH - 32, h, 1)
     return ("hinh_4_1_bon_mo_hinh.svg", "Hình 4.1. Bốn mô hình trên sáu bộ dữ liệu tiếng Việt", body,
             38 + 2 * (h + 14))
 
@@ -154,33 +170,26 @@ def fig_direct_vs_omp() -> tuple[str, str, list[str], float]:
     return "hinh_4_2_truc_tiep_va_omp.svg", "Hình 4.2. Gọi API trực tiếp so với qua omp đủ công cụ", body + part, y
 
 
-# Wide phase, MC-90 to MC-92: mean of the two draws per arm (accuracy for MC, token-F1 v2 for reading), and the
-# items S rescued and broke against B on draw 1 (exact match for reading).
-WIDE = (("Legal MC", 85.1, 86.2, 9, 11), ("Legal NLI", 92.0, 87.7, 4, 9), ("Vi-SQuAD", 92.8, 89.3, 18, 32),
-        ("Vi-DROP", 54.5, 75.9, 54, 17), ("ViBidLQA", 64.6, 65.9, 64, 49))
+# Wide phase, MC-90 to MC-92, Qwen on multiple choice: mean accuracy of the two draws per arm, and the items S rescued
+# and broke against B on draw 1.
+WIDE = (("Legal MC", 85.1, 86.2, 9, 11), ("Legal NLI", 92.0, 87.7, 4, 9))
 # Self-repair loop: (dataset, before, after, always-S, registered test met) for Qwen and MiMo. The first row is
-# MC-104 on 603 new items; the others are MC-105 (accuracy for MC, token-F1 v3 for reading).
+# MC-104 on 603 new items; the others are MC-105, multiple choice only (reading: loop_rows).
 LOOP = (("Câu mới, 603 câu", (69.0, 76.3, 74.0, True), (76.3, 78.4, 78.8, False)),
         ("VMLU valid", (69.9, 82.0, 80.4, True), (77.8, 83.2, 82.4, True)),
         ("Legal MC", (91.1, 87.0, 82.9, False), (91.8, 92.5, 91.8, False)),
-        ("Legal NLI", (90.7, 89.3, 83.3, False), (89.3, 88.7, 89.3, False)),
-        ("Vi-SQuAD", (89.7, 90.0, 89.8, False), (88.9, 91.3, 90.6, False)),
-        ("Vi-DROP", (54.3, 69.7, 75.4, True), (54.0, 76.0, 77.6, True)),
-        ("ViBidLQA test", (65.0, 69.7, 67.6, True), (72.9, 78.1, 76.6, True)))
+        ("Legal NLI", (90.7, 89.3, 83.3, False), (89.3, 88.7, 89.3, False)))
 
 
 SUBJECT_GROUPS = (("stem", "STEM"), ("social_science", "Khoa học xã hội"), ("humanity", "Nhân văn"), ("other", "Khác"))
-LOOP_READING = {"Vi-SQuAD", "Vi-DROP", "ViBidLQA test"}
 # MC-104, 603 new items (thesis table A.6): (accuracy, mean tokens per item) of direct asking, the self-repair loop,
 # CoT for every item and a vote over three CoT answers.
 NEW_ITEMS = (("Qwen3.5-9B", ((69.0, 118), (76.3, 1334), (74.0, 1049), (76.5, 3135))),
              ("MiMo V2.6 Flash", ((76.3, 423), (78.4, 1390), (78.8, 1137), (80.3, 3619))))
 
 
-# Reading by meaning for both models, one judge (judge_mimo_cot.py): draw 1, a full count for MiMo and an estimate
-# from the reviewed sample for Qwen. MiMo's accuracy and token-F1 are the means of draws 1-2 of MC-105.
-BY_MEANING = ROOT / "docs/research/mimo-cot-judge-2026-12-29/results.json"
-BY_MEANING_KEYS = {"Vi-SQuAD": "squad", "Vi-DROP": "drop", "ViBidLQA": "bidlqa"}
+# Hình 4.3: MiMo's multiple choice, mean of draws 1-2 of MC-105 on the design items (judge_mimo_cot.py).
+MIMO_LEGAL = ROOT / "docs/research/mimo-cot-judge-2026-12-29/results.json"
 LEGAL_KEYS = {"Legal MC": "legal-mc", "Legal NLI": "legal-nli"}
 
 
@@ -193,24 +202,25 @@ def swatches(items: tuple[tuple[str, str], ...], y: float) -> list[str]:
     return out
 
 
-def wide_columns() -> list[tuple[str, list, list, list, list]]:
-    """(model, multiple choice, token-F1, by meaning, items CoT fixed and broke) for the two columns of fig_wide."""
-    data = json.loads(BY_MEANING.read_text(encoding="utf-8"))
-    legal, meaning, f1 = data["mimo_legal_two_draws"], data["mimo_strict"], data["mimo_token_f1_two_draws"]
-    qwen, wide = data["qwen_by_this_judge"], {name: row for name, *row in WIDE}
-    if [meaning[k]["n"] for k in BY_MEANING_KEYS.values()] != [qwen[k]["n"] for k in BY_MEANING_KEYS.values()]:
-        raise SystemExit(f"Error: {BY_MEANING.name}: the two models do not cover the same items")
-
-    def bars(source: dict, keys: dict[str, str]) -> list[tuple[str, list[float]]]:
-        return [(name, [source[key]["B"], source[key]["S"]]) for name, key in keys.items()]
-
-    def changed(source: dict, keys: dict[str, str], exact: bool) -> list[tuple[str, float, float, bool]]:
-        return [(name, source[key]["fixed"], source[key]["broken"], exact) for name, key in keys.items()]
-
-    return [("Qwen3.5-9B", [(n, wide[n][:2]) for n in LEGAL_KEYS], [(n, wide[n][:2]) for n in BY_MEANING_KEYS],
-             bars(qwen, BY_MEANING_KEYS), [(n, *wide[n][2:], True) for n in LEGAL_KEYS] + changed(qwen, BY_MEANING_KEYS, False)),
-            ("MiMo V2.6 Flash", bars(legal, LEGAL_KEYS), bars(f1, BY_MEANING_KEYS), bars(meaning, BY_MEANING_KEYS),
-             changed(legal, LEGAL_KEYS, True) + changed(meaning, BY_MEANING_KEYS, True))]
+def wide_columns() -> list[tuple[str, list, list, list]]:
+    """(model, multiple choice, reading by meaning, items CoT fixed and broke) for the two columns of fig_wide: scores are
+    means of two draws, the changed items those of draw 1."""
+    legal = json.loads(MIMO_LEGAL.read_text(encoding="utf-8"))["mimo_legal_two_draws"]
+    reading = {"Qwen3.5-9B": by_meaning()["chapter4_strict"]["4.3"],
+               "MiMo V2.6 Flash": by_meaning("tables.json")["chapter4"]["mimo_design_two_draws"]}
+    choice = {"Qwen3.5-9B": [(name, row[:2], row[2:]) for name, *row in WIDE],
+              "MiMo V2.6 Flash": [(name, [legal[key]["B"], legal[key]["S"]], (legal[key]["fixed"], legal[key]["broken"]))
+                                  for name, key in LEGAL_KEYS.items()]}
+    out = []
+    for model, sets in reading.items():
+        rows = [(name, sets[key]) for key, name, _ in SETS]
+        out.append((model, [(name, scores) for name, scores, _ in choice[model]],
+                    [(name, [share(row["B"], 2 * row["n"]), share(row["S"], 2 * row["n"])]) for name, row in rows],
+                    [(name, *changed) for name, _, changed in choice[model]]
+                    + [(name, row["cot_against_draw1"]["fixed"], row["cot_against_draw1"]["broken"]) for name, row in rows]))
+    if [r["n"] for r in (reading["Qwen3.5-9B"][k] for k, _, _ in SETS)] != [reading["MiMo V2.6 Flash"][k]["n"] for k, _, _ in SETS]:
+        raise SystemExit("Error: the two models do not cover the same reading items")
+    return out
 
 
 def fig_wide() -> tuple[str, str, list[str], float]:
@@ -218,30 +228,29 @@ def fig_wide() -> tuple[str, str, list[str], float]:
     series = (("Hỏi thẳng", pc.BLUE), ("CoT, suy luận từng bước", pc.ORANGE))
     columns, gap, h, y0, row_h, label_w = wide_columns(), 30, 122, 32, 20, 74
     w = (pc.WIDTH - 32 - gap) / 2
-    y1 = y0 + 24 + 3 * (h + 8) + 6
+    y1 = y0 + 24 + 2 * (h + 8) + 6
     top, axis = y1 + 50, label_w + (w - label_w) * 0.42  # the axis of the fixed/broken bars, inside a column
     changed = [row for *_, rows in columns for row in rows]
     unit = min((axis - label_w - 30) / max(r[2] for r in changed), (w - axis - 32) / max(r[1] for r in changed))
     body = swatches(series, 10)
-    for c, (model, choice, f1, meaning, rows) in enumerate(columns):
+    for c, (model, choice, meaning, rows) in enumerate(columns):
         x = 16 + c * (w + gap)
         body.append(f'<text x="{x:.1f}" y="{y0 + 16}" font-size="{pc.FS + 1}" font-weight="700" fill="{INK}">{model}</text>')
-        for i, (title, groups) in enumerate((("Trắc nghiệm: độ chính xác, %", choice), ("Đọc hiểu: token-F1", f1),
-                                             ("Đọc hiểu: đúng theo nghĩa, %", meaning))):
+        for i, (title, groups) in enumerate((("Trắc nghiệm: độ chính xác, %", choice), ("Đọc hiểu: đúng theo nghĩa, %", meaning))):
             body += four_bar_panel(title, groups, list(series), x, y0 + 24 + i * (h + 8), w, h, 1)
         body.append(f'<text x="{x:.1f}" y="{y1 + 16}" font-size="{pc.FS}" font-weight="600" fill="{INK}">'
                     f'CoT đổi kết quả, số câu</text>')
         mid = x + axis
-        for i, (label, fixed, broken, exact) in enumerate(rows):
-            y, about = top + i * row_h, "" if exact else "≈"
+        for i, (label, fixed, broken) in enumerate(rows):
+            y = top + i * row_h
             body.append(f'<text x="{x:.1f}" y="{y + 14}" font-size="{pc.FS_SMALL}" fill="{INK}">{label}</text>')
             body.append(f'<rect x="{mid + 1:.1f}" y="{y + 2}" width="{fixed * unit:.1f}" height="15" rx="3" fill="{pc.AQUA}"/>')
             body.append(f'<text x="{mid + fixed * unit + 6:.1f}" y="{y + 14}" font-size="{pc.FS_SMALL}" fill="{INK}">'
-                        f'{about}{fixed:.0f}</text>')
+                        f'{fixed}</text>')
             body.append(f'<rect x="{mid - 1 - broken * unit:.1f}" y="{y + 2}" width="{broken * unit:.1f}" height="15" rx="3" '
                         f'fill="{YELLOW}"/>')
             body.append(f'<text x="{mid - broken * unit - 6:.1f}" y="{y + 14}" font-size="{pc.FS_SMALL}" fill="{INK}" '
-                        f'text-anchor="end">{about}{broken:.0f}</text>')
+                        f'text-anchor="end">{broken}</text>')
         body.append(f'<line x1="{mid:.1f}" y1="{top - 4}" x2="{mid:.1f}" y2="{top + len(rows) * row_h - 4}" '
                     f'stroke="{pc.INK_3}" stroke-width="1.5"/>')
     body += swatches((("CoT sửa đúng", pc.AQUA), ("CoT làm sai", YELLOW)), y1 + 28)
@@ -344,18 +353,26 @@ def fig_loop_new_items() -> tuple[str, str, list[str], float]:
     return "hinh_4_4_vong_tu_sua_cau_moi.svg", "Hình 4.4. Vòng tự sửa trên 603 câu mới: điểm và số token", body, bottom + 52
 
 
+def loop_rows(model: str) -> list[tuple[str, tuple[float, float, float, bool]]]:
+    """The six familiar sets of MC-105 for one model: multiple choice as registered, reading by meaning; the flag is the
+    Holm test over the card's 12 cells with the reading cells by meaning."""
+    column = {"qwen": 0, "mimo": 1}[model]
+    cells = by_meaning()["chapter4_strict"]["4.5.2"]
+    choice = [(name, both[column]) for name, *both in LOOP if name != "Câu mới, 603 câu"]
+    return choice + [(name, (*(share(cells[f"{model}:{key}"][c], n) for c in ("before", "after", "always_S")),
+                             cells[f"{model}:{key}"]["p_holm"] < 0.05)) for key, name, n in SETS]
+
+
 def fig_loop() -> tuple[str, str, list[str], float]:
     series = [pc.Series("Hỏi thẳng, trước", pc.BLUE, "circle", False), pc.Series("Vòng tự sửa, sau", pc.BLUE, "circle"),
               pc.Series("CoT cho mọi câu", pc.ORANGE, "diamond")]
     body, _ = pc.legend(series, 16, 16)
-    familiar = [row for row in LOOP if row[0] != "Câu mới, 603 câu"]  # the 603 new items have their own figure
-    part, y = loop_panel("Qwen3.5-9B", [(name, q) for name, q, _ in familiar], 26)
-    body += part
-    part, y = loop_panel("MiMo V2.6 Flash, chỉ trắc nghiệm",
-                         [(name, m) for name, _, m in familiar if name not in LOOP_READING], y)
-    body += part
+    y: float = 26
+    for title, model in (("Qwen3.5-9B", "qwen"), ("MiMo V2.6 Flash", "mimo")):
+        part, y = loop_panel(title, loop_rows(model), y)
+        body += part
     body.append(f'<text x="{(16 + 150 + pc.WIDTH - 16 - 118) / 2:.1f}" y="{y + 8}" font-size="{pc.FS_SMALL}" '
-                f'fill="{INK_2}" text-anchor="middle">Điểm: độ chính xác với trắc nghiệm, token-F1 với đọc hiểu</text>')
+                f'fill="{INK_2}" text-anchor="middle">Trắc nghiệm: độ chính xác, %. Đọc hiểu: đúng theo nghĩa, %</text>')
     return "hinh_4_5_vong_tu_sua_truoc_sau.svg", "Hình 4.5. Trước và sau vòng tự sửa trên sáu bộ quen thuộc", body, y + 18
 
 

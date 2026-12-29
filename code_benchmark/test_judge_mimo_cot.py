@@ -7,7 +7,6 @@ import unittest
 from pathlib import Path
 
 from code_benchmark import judge_mimo_cot as jm
-from code_benchmark import plot_ch4_baseline as plot
 
 SQUAD, LAW = "vi-multimodel-v1-vi-squad-200:1", "vi-multimodel-v1-bidlqa-test:9"
 
@@ -51,13 +50,6 @@ class TestUnits(unittest.TestCase):
 
 class TestPublishedResults(unittest.TestCase):
     """The numbers the thesis carries, read from the tracked results."""
-
-    def test_the_figure_covers_both_models_and_names_estimates(self):
-        columns = plot.wide_columns()
-        self.assertEqual([c[0] for c in columns], ["Qwen3.5-9B", "MiMo V2.6 Flash"])
-        self.assertEqual([row[0] for row in columns[0][4]], [row[0] for row in columns[1][4]])
-        self.assertEqual([row[3] for row in columns[0][4]], [True, True, False, False, False])
-        self.assertTrue(all(row[3] for row in columns[1][4]))
 
     def test_the_redraw_table_and_the_figure_agree_on_vibidlqa(self):
         main = json.loads((jm.DOCS / "results.json").read_text(encoding="utf-8"))["qwen_by_this_judge"]["bidlqa"]

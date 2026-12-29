@@ -5,9 +5,8 @@ in the chapter, copied from:
 - the MC-114 and MC-115 analysis reports (MC-115 waves, MC-114 reading stages);
 - the exploratory interaction report of 2026-11-20 and the MC-117 follow-up (decomposition, action flows,
   strict scoring);
-- the ViBidLQA judge report (565ef74f...) and its beside analysis (9ab3da04...);
-- the MC-118 analysis report (9c376d4c...) and its full judge report (d1843e78...);
-- the MC-119 analysis reports (93302d20..., ec945009...) and its strict recount (b3fce576...).
+- the MC-119 legal analysis report (93302d20...) and its strict recount (b3fce576...).
+By-meaning scores of the agent arms are read from REGRADE, the pass in which Opus 5.6 graded every answer.
 
 Palette and marks follow the chart conventions of plot_cost_quality (three categorical slots validated all-pairs
 on white; an ordinal blue ramp for ordered stages).
@@ -33,6 +32,7 @@ except ImportError:  # executed from code_benchmark/
 
 BLUE, ORANGE, AQUA = "#2a78d6", "#eb6834", "#1baf7a"
 ORDINAL = ("#86b6ef", "#5598e7", "#2a78d6", "#184f95")  # validated --ordinal on the light surface
+REGRADE = Path(__file__).resolve().parents[1] / "docs/research/agent-regrade-opus-5-6-2026-12-29/results.json"
 LEGAL_DIRECT = Path(__file__).resolve().parents[1] / "docs/research/legal-direct-judge-2026-12-28/results.json"
 WIDTH = 680
 COL_W = 74  # width of one value column on the right of a dot panel
@@ -298,41 +298,6 @@ def fig_mc_strict() -> Figure:
     return "hinh_5_6_trac_nghiem_cham_chat.svg", "Hình 5.7. Trắc nghiệm theo hai cách chấm", body + part, y
 
 
-def fig_vibidlqa_metrics() -> Figure:
-    """Judge column: Qwen and MiMo from the 2026-11-28 pass, Muse from the 2026-12-01 pass (report e59e79da...).
-    Muse's token-F1 as MC-119 registered it; its recall from the 2026-12-01 report."""
-    series = [Series("token-F1, đăng ký", BLUE, "circle"), Series("Recall", ORANGE, "square"),
-              Series("Giám khảo", AQUA, "diamond")]
-    body, _ = legend(series, 16, 16)
-    rows = [Row("Qwen: OMPF − DSHF", [(-4.28, (-7.24, -1.27)), (-8.49, (-12.52, -4.70)), (-13.50, (-18.0, -8.88))]),
-            Row("MiMo: OMPF − DSHF", [(7.36, (4.96, 9.71)), (-2.61, (-4.11, -1.21)), (-1.25, (-3.0, 0.38))]),
-            Row("Muse: OMPF − DSHF", [(-1.93, (-2.98, -0.83)), (-2.32, (-3.64, -1.13)), (-2.50, (-4.38, -0.75))]),
-            Row("MiMo trừ Qwen", [(11.64, (7.91, 15.53)), (5.88, (1.72, 10.11)), (12.25, (7.62, 17.25))]),
-            Row("Qwen: OMPS − OMPF", [(5.74, (2.93, 8.47)), (8.26, (4.46, 12.08)), (12.62, (8.25, 17.0))]),
-            Row("MiMo: OMPS − OMPF", [(-9.00, (-11.41, -6.75)), (2.38, (0.96, 3.94)), (0.0, (-1.5, 1.5))]),
-            Row("Muse: OMPS − OMPF", [(0.76, (-0.16, 1.68)), (1.00, (0.00, 2.11)), (0.62, (-0.88, 2.13))]),
-            Row("MiMo trừ Qwen, sau đổi prompt", [(-3.10, (-7.18, 0.82)), (0.0, (-4.35, 4.39)), (-0.38, (-4.88, 4.25))])]
-    part, y = dot_panel("ViBidLQA, 400 câu, điểm", rows, series, (-21, 21), 26, label_w=228,
-                        value_cols=["F1", "Recall", "Giám khảo"], unit="Chênh lệch, điểm")
-    return "hinh_5_7_vibidlqa_ba_thuoc_do.svg", "Hình 5.7. ViBidLQA theo ba thước đo", body + part, y
-
-
-def fig_mc118() -> Figure:
-    """Judge column: H1-H4 from the 2026-11-26 full pass, Muse from the 2026-12-01 pass (report 912ae5f4...)."""
-    series = [Series("R, đăng ký", BLUE, "circle"), Series("token-F1", ORANGE, "square"),
-              Series("Giám khảo", AQUA, "diamond")]
-    body, _ = legend(series, 16, 16)
-    rows = [Row("H1: Qwen OMPF − DSHF", [(2.43, (-1.12, 6.11)), (2.84, (-0.37, 6.16)), (1.12, (-2.75, 5.25))]),
-            Row("H2: MiMo OMPF − DSHF", [(-0.47, (-2.18, 1.21)), (5.07, (2.81, 7.27)), (0.0, (-1.62, 1.5))]),
-            Row("H3: chênh lệch hai mô hình", [(-2.89, (-6.82, 0.91)), (2.23, (-1.62, 5.94)), (-1.12, (-5.5, 2.88))]),
-            Row("H4: giảm khi đổi prompt", [(-1.27, (-4.84, 2.60)), (-6.58, (-10.21, -3.01)), (-5.50, (-9.38, -1.62))]),
-            Row("Muse: OMPF − DSHF", [(0.40, (-1.37, 2.08)), (-0.56, (-2.23, 0.96)), (-0.75, (-2.75, 1.13))]),
-            Row("Muse: OMPS − OMPF", [(0.24, (-0.92, 1.36)), (0.80, (-0.35, 1.96)), (0.0, (-1.13, 1.13))])]
-    part, y = dot_panel("Đọc hiểu phổ thông, 400 câu, điểm", rows, series, (-12, 10), 26, label_w=215,
-                        value_cols=["R", "F1", "Giám khảo"], unit="Chênh lệch, điểm")
-    return "hinh_5_8_mc118_kiem_dinh.svg", "Hình 5.9. Đọc hiểu phổ thông: các phép kiểm định theo ba thước đo", body + part, y
-
-
 SCORE_SERIES = [("Hỏi thẳng (B hoặc C)", "#9aa3ad"), ("DSHF", BLUE), ("OMPF", ORANGE), ("OMPS", AQUA)]
 # Mean score per model and arm, draws 1-2: the no-tool baseline (B or C) and the three agent arms.
 # Qwen: MC-111 to MC-114 and MC-117; MiMo: MC-116 and MC-117; reading: MC-118; Muse: MC-119.
@@ -343,26 +308,30 @@ SCORE_PANELS = {
     "vibidlqa": ("ViBidLQA, 400 câu: token-F1",
                  [("Qwen3.5-9B", [13.9, 32.6, 28.3, 34.1]), ("MiMo-V2.6-Flash", [24.8, 51.3, 58.6, 49.6]),
                   ("Muse Spark 1.3", [41.6, 75.3, 73.3, 74.1])]),
-    "reading": ("Reading-400, 400 câu: gold-token recall R",
-                [("Qwen3.5-9B", [24.3, 49.4, 51.9, 54.6]), ("MiMo-V2.6-Flash", [32.1, 78.8, 78.3, 79.8]),
-                 ("Muse Spark 1.3", [33.1, 72.7, 73.1, 73.3])]),
 }
 
 
-def meaning_panel() -> tuple[str, list[tuple[str, list[float]]]]:
-    """ViBidLQA by meaning, the same answers as the token-F1 panel. Labels by Claude Opus: 5.6 for direct asking,
-    5.5 for the agent arms; allowed in one chart by the anchor rule of the 2026-12-28 plan."""
-    data = json.loads(LEGAL_DIRECT.read_text(encoding="utf-8"))
-    if not data["anchors"]["one_chart_allowed"]:
-        raise SystemExit("Error: the two judges disagree too much on the anchors for one chart")
-    means = data["arm_means_points"]
-    for key, (name, values) in zip(("qwen", "mimo", "muse"), SCORE_PANELS["vibidlqa"][1], strict=True):
-        if any(abs(a - b) > 0.051 for a, b in zip(means["token_f1"][key].values(), values, strict=True)):
-            raise SystemExit(f"Error: {name}: the judged answers do not have the token-F1 of the chart")
+def arm_shares(part: str) -> list[tuple[str, list[float]]]:
+    """Share right of C and the three agent arms per model, one decimal, from the counts (400 items x 2 draws)."""
+    arms = json.loads(REGRADE.read_text(encoding="utf-8"))[part]["opus_5_6"]["arms"]
+    exact = lambda cell: 100 * round(cell["points"] * 2 * cell["items"] / 100) / (2 * cell["items"])  # noqa: E731
     half_up = lambda v: math.floor(v * 10 + 0.5) / 10  # noqa: E731
-    return ("ViBidLQA, 400 câu: đúng theo nghĩa, %",
-            [(name, [half_up(means["meaning"][key][arm]) for arm in ("C", "DSHF", "OMPF", "OMPS")])
-             for key, (name, _) in zip(("qwen", "mimo", "muse"), SCORE_PANELS["vibidlqa"][1], strict=True)])
+    return [(name, [half_up(exact(arms[key][arm])) for arm in ("C", "DSHF", "OMPF", "OMPS")])
+            for key, (name, _) in zip(("qwen", "mimo", "muse"), SCORE_PANELS["vibidlqa"][1], strict=True)]
+
+
+def meaning_panel() -> tuple[str, list[tuple[str, list[float]]]]:
+    """ViBidLQA by meaning, the same answers as the token-F1 panel; every label by Claude Opus 5.6."""
+    token_f1 = json.loads(LEGAL_DIRECT.read_text(encoding="utf-8"))["arm_means_points"]["token_f1"]
+    for key, (name, values) in zip(("qwen", "mimo", "muse"), SCORE_PANELS["vibidlqa"][1], strict=True):
+        if any(abs(a - b) > 0.051 for a, b in zip(token_f1[key].values(), values, strict=True)):
+            raise SystemExit(f"Error: {name}: the judged answers do not have the token-F1 of the chart")
+    return "ViBidLQA, 400 câu: đúng theo nghĩa, %", arm_shares("legal")
+
+
+def reading_panel() -> tuple[str, list[tuple[str, list[float]]]]:
+    """Reading-400 by meaning, mean of draws 1-2; every label by Claude Opus 5.6."""
+    return "Reading-400, 400 câu: đúng theo nghĩa, %", arm_shares("reading")
 
 
 def _score_figure(keys: tuple[str, ...], h: float = 190) -> tuple[list[str], float]:
@@ -374,38 +343,40 @@ def _score_figure(keys: tuple[str, ...], h: float = 190) -> tuple[list[str], flo
         cx += 16 + text_width(name, FS_SMALL) + 22
     one = lambda v: vn_number(v, 1)  # noqa: E731
     for i, key in enumerate(keys):
-        title, groups = meaning_panel() if key == "vibidlqa_meaning" else SCORE_PANELS[key]
+        title, groups = {"vibidlqa_meaning": meaning_panel, "reading_meaning": reading_panel}.get(key, lambda k=key: SCORE_PANELS[k])()
         body += grouped_panel(title, groups, SCORE_SERIES, 16, 34 + i * (h + 8), WIDTH - 32, h, 100, one, bar_w=44)
     return body, 34 + len(keys) * (h + 8)
 
 
 def fig_scores() -> Figure:
     """Chapter 5 legal set only (section 5.3); Reading-400 has its own figure in section 5.5."""
-    body, height = _score_figure(("mc", "vibidlqa", "vibidlqa_meaning"), h=160)
+    body, height = _score_figure(("mc", "vibidlqa_meaning"))
     return "hinh_5_1_diem_ba_mo_hinh.svg", "Hình 5.1. Điểm của ba mô hình theo nhánh trên tập luật", body, height
 
 
 def fig_scores_reading() -> Figure:
-    body, height = _score_figure(("reading",))
+    body, height = _score_figure(("reading_meaning",))
     return ("hinh_5_5_doc_hieu_diem_theo_nhanh.svg", "Hình 5.5. Reading-400: điểm của ba mô hình theo nhánh",
             body, height)
 
 
 def fig_mc119() -> Figure:
-    """OMPF - DSHF per model and set, registered metrics: Qwen and MiMo as their cards report them (MC-114, MC-116,
-    MC-118), Muse from MC-119's registered reports (93302d20..., ec945009...)."""
+    """OMPF - DSHF per model and set: multiple choice as the cards report it (MC-114, MC-116, MC-119's 93302d20...),
+    ViBidLQA by meaning."""
+    law = json.loads(REGRADE.read_text(encoding="utf-8"))["legal"]["opus_5_6"]["OMPF_minus_DSHF"]
+    points = lambda v: math.copysign(math.floor(abs(v) * 100 + 0.5 + 1e-9) / 100, v)  # noqa: E731 - as in the thesis table
     series = [Series("Qwen3.5-9B", BLUE, "circle"), Series("MiMo-V2.6-Flash", ORANGE, "square"),
               Series("Muse Spark 1.3", AQUA, "diamond")]
     body, _ = legend(series, 16, 16)
     rows = [Row("Trắc nghiệm luật, độ chính xác", [(-8.94, (-14.0, -3.9)), (5.69, (2.8, 8.5)), (-1.02, (-2.85, 0.61))]),
-            Row("ViBidLQA, token-F1", [(-4.28, (-7.24, -1.27)), (7.36, (4.96, 9.71)), (-1.93, (-2.98, -0.83))])]
-    part, y = dot_panel("OMPF − DSHF theo mô hình", rows, series, (-16, 12), 26, label_w=228,
+            Row("ViBidLQA, đúng theo nghĩa", [(points(round(law[m]["mean_points"] * 8) / 8), tuple(map(points, law[m]["ci95_points"])))
+                                              for m in ("qwen", "mimo", "muse")])]
+    part, y = dot_panel("OMPF − DSHF theo mô hình", rows, series, (-20, 12), 26, label_w=228,
                         value_cols=["Qwen", "MiMo", "Muse"], unit="Chênh lệch, điểm")
     return "hinh_5_9_mc119_ba_mo_hinh.svg", "Hình 5.2. omp − dsh của ba mô hình trên tập luật", body + part, y
 
 
-FIGURES = (fig_scores, fig_scores_reading, fig_mc119, fig_stages, fig_decomposition, fig_flows, fig_mc_strict, fig_vibidlqa_metrics,
-           fig_mc118, fig_mc115)
+FIGURES = (fig_scores, fig_scores_reading, fig_mc119, fig_stages, fig_decomposition, fig_flows, fig_mc_strict, fig_mc115)
 
 
 def render_png(svg_path: Path, height: float) -> None:
