@@ -169,6 +169,7 @@ LOOP = (("Câu mới, 603 câu", (69.0, 76.3, 74.0, True), (76.3, 78.4, 78.8, Fa
         ("ViBidLQA test", (65.0, 69.7, 67.6, True), (72.9, 78.1, 76.6, True)))
 
 
+SUBJECT_GROUPS = (("stem", "STEM"), ("social_science", "Khoa học xã hội"), ("humanity", "Nhân văn"), ("other", "Khác"))
 LOOP_READING = {"Vi-SQuAD", "Vi-DROP", "ViBidLQA test"}
 # MC-104, 603 new items (thesis table A.6): (accuracy, mean tokens per item) of direct asking, the self-repair loop,
 # CoT for every item and a vote over three CoT answers.
@@ -248,27 +249,40 @@ def fig_wide() -> tuple[str, str, list[str], float]:
             top + 5 * row_h + 10)
 
 
-def loop_panel(title: str, rows: list[tuple[str, tuple[float, float, float, bool]]], y0: float,
-               x_range: tuple[float, float] = (50, 100), label_w: float = 150, value_w: float = 118
+def loop_panel(title: str, rows: list[tuple[str, tuple[float, float, float | None, bool]]], y0: float,
+               x_range: tuple[float, float] = (50, 100), label_w: float = 150, value_w: float = 118,
+               step: int = 10, decimals: int = 1, gain_w: float = 0, row_h: float = 30
                ) -> tuple[list[str], float]:
-    """One row per dataset: hollow dot before, filled dot after, an arrow between them, a diamond for always-S."""
-    left, right = 16 + label_w, pc.WIDTH - 16 - value_w
-    top, row_h = y0 + 30, 30
+    """One row per dataset: hollow dot before, filled dot after, an arrow between them, a diamond for always-S.
+
+    A row without an always-S score has no diamond. gain_w > 0 adds a column of that width with after minus before;
+    the last row is then the overall score, in bold under a rule."""
+    left, right = 16 + label_w, pc.WIDTH - 16 - value_w - gain_w
+    top = y0 + 30
+    value_x = pc.WIDTH - 22 - gain_w
     bottom = top + row_h * len(rows)
     lo, hi = x_range
     sx = lambda v: left + (v - lo) / (hi - lo) * (right - left)  # noqa: E731
     out = [f'<text x="16" y="{y0 + 16}" font-size="{pc.FS}" font-weight="600" fill="{INK}">{title}</text>',
-           f'<text x="{pc.WIDTH - 22}" y="{top - 6}" font-size="{pc.FS_SMALL}" fill="{INK_2}" '
+           f'<text x="{value_x}" y="{top - 6}" font-size="{pc.FS_SMALL}" fill="{INK_2}" '
            f'text-anchor="end">Trước → sau</text>']
-    for t in range(int(lo), int(hi) + 1, 10):
+    if gain_w:
+        out.append(f'<text x="{pc.WIDTH - 22}" y="{top - 6}" font-size="{pc.FS_SMALL}" fill="{INK_2}" '
+                   f'text-anchor="end">Mức tăng</text>')
+    for t in range(int(lo), int(hi) + 1, step):
         out.append(f'<line x1="{sx(t):.1f}" y1="{top}" x2="{sx(t):.1f}" y2="{bottom}" stroke="{pc.GRID}" '
                    f'stroke-width="1"/>')
         out.append(f'<text x="{sx(t):.1f}" y="{bottom + 15}" font-size="{pc.FS_SMALL}" fill="{INK_2}" '
                    f'text-anchor="middle">{t}</text>')
     for i, (name, (before, after, always_s, met)) in enumerate(rows):
-        cy = top + row_h * (i + 0.5) - 4  # before and after on this line, always-S just below it
+        text_y = top + row_h * (i + 0.5) + 5
+        cy = text_y - (5 if always_s is None else 9)  # before and after on this line, always-S just below it
         weight = ' font-weight="700"' if met else ""
-        out.append(f'<text x="16" y="{cy + 9:.1f}" font-size="{pc.FS}" fill="{INK}">{name}</text>')
+        overall = gain_w > 0 and i == len(rows) - 1
+        if overall:
+            out.append(f'<line x1="16" y1="{top + row_h * i:.1f}" x2="{pc.WIDTH - 22}" y2="{top + row_h * i:.1f}" '
+                       f'stroke="{pc.INK_3}" stroke-width="1"/>')
+        out.append(f'<text x="16" y="{text_y:.1f}" font-size="{pc.FS}" fill="{INK}"{weight if overall else ""}>{name}</text>')
         x0, x1 = sx(before), sx(after)
         if abs(x1 - x0) > 9:
             tip = x1 - 7 if x1 > x0 else x1 + 7
@@ -276,9 +290,13 @@ def loop_panel(title: str, rows: list[tuple[str, tuple[float, float, float, bool
                        f'stroke-width="2"/>')
         out.append(pc.marker("circle", x0, cy, pc.BLUE, False))
         out.append(pc.marker("circle", x1, cy, pc.BLUE, True))
-        out.append(pc.marker("diamond", sx(always_s), cy + 10, pc.ORANGE, True, 4))
-        out.append(f'<text x="{pc.WIDTH - 22}" y="{cy + 9:.1f}" font-size="{pc.FS_SMALL}" fill="{INK}"{weight} '
-                   f'text-anchor="end">{vn_number(before, 1)} → {vn_number(after, 1)}</text>')
+        if always_s is not None:
+            out.append(pc.marker("diamond", sx(always_s), cy + 10, pc.ORANGE, True, 4))
+        out.append(f'<text x="{value_x}" y="{text_y:.1f}" font-size="{pc.FS_SMALL}" fill="{INK}"{weight} '
+                   f'text-anchor="end">{vn_number(before, decimals)} → {vn_number(after, decimals)}</text>')
+        if gain_w:
+            out.append(f'<text x="{pc.WIDTH - 22}" y="{text_y:.1f}" font-size="{pc.FS_SMALL}" fill="{INK}"{weight} '
+                       f'text-anchor="end">{pc.num(round(after - before, decimals), decimals)}</text>')
     return out, bottom + 24
 
 
@@ -341,12 +359,43 @@ def fig_loop() -> tuple[str, str, list[str], float]:
     return "hinh_4_5_vong_tu_sua_truoc_sau.svg", "Hình 4.5. Trước và sau vòng tự sửa trên sáu bộ quen thuộc", body, y + 18
 
 
+def vmlu_test_rows(stem: str) -> list[tuple[str, tuple[float, float, None, bool]]]:
+    """(before, after) per subject group and overall, from the two vmlu.ai score reports of one model."""
+    before, after = (json.loads((ROOT / "docs/research" / f"{stem.format(arm=arm)}.json").read_text(encoding="utf-8"))
+                     for arm in ("before", "loop"))
+    for report, arm in ((before, "before"), (after, "loop")):
+        if report["arm"] != arm or report["item_count"] != 9833:
+            raise SystemExit(f"Error: {stem}: not the {arm} report on the 9,833 test items")
+    rows, subjects = [], 0
+    for key, name in SUBJECT_GROUPS:
+        a, b = before["categories"][key], after["categories"][key]
+        if set(a["subjects"]) != set(b["subjects"]):
+            raise SystemExit(f"Error: {stem}: the two reports list different subjects in {key}")
+        subjects += len(a["subjects"])
+        rows.append((f"{name}, {len(a['subjects'])} môn", (a["total"], b["total"], None, False)))
+    return [*rows, (f"Tổng, {subjects} môn", (before["total"], after["total"], None, True))]
+
+
+def fig_vmlu_test() -> tuple[str, str, list[str], float]:
+    series = [pc.Series("Hỏi thẳng, trước", pc.BLUE, "circle", False), pc.Series("Vòng tự sửa, sau", pc.BLUE, "circle")]
+    body, _ = pc.legend(series, 16, 16)
+    y: float = 26
+    for title, stem in (("Qwen3.5-9B", "qwen-vmlu-test-server-grade-mc109-{arm}-2026-11-07"),
+                        ("MiMo V2.6 Flash", "mimo-vmlu-test-server-grade-mc110c-{arm}-2026-11-11")):
+        part, y = loop_panel(title, vmlu_test_rows(stem), y, (60, 90), 174, 112, 5, 2, 76, 24)
+        body += part
+    body.append(f'<text x="{(16 + 174 + pc.WIDTH - 16 - 188) / 2:.1f}" y="{y + 8}" font-size="{pc.FS_SMALL}" '
+                f'fill="{INK_2}" text-anchor="middle">Điểm vmlu.ai, trung bình các môn trong nhóm</text>')
+    return "hinh_4_6_vmlu_test_nhom_mon.svg", "Hình 4.6. Điểm vmlu.ai trên VMLU test theo nhóm môn", body, y + 18
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Chapter 4 figures (stdlib SVG, 2x PNG via headless Chrome).")
     ap.add_argument("--out-dir", type=Path, default=OUT_DIR)
     ap.add_argument("--no-png", action="store_true")
     args = ap.parse_args(argv)
-    for fn in (fig_four_models, fig_compliance, fig_direct_vs_omp, fig_wide, fig_loop_new_items, fig_loop):
+    for fn in (fig_four_models, fig_compliance, fig_direct_vs_omp, fig_wide, fig_loop_new_items, fig_loop,
+                fig_vmlu_test):
         name, title, body, height = fn()
         path = args.out_dir / name
         path.write_text(pc.svg(title, body, height), encoding="utf-8")
